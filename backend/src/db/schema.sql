@@ -16,7 +16,10 @@ CREATE TABLE IF NOT EXISTS etudiant (
   actif            INTEGER NOT NULL DEFAULT 0,
   code_activation  TEXT,
   code_expire      TEXT,
-  date_inscription TEXT NOT NULL DEFAULT (datetime('now'))
+  date_inscription TEXT NOT NULL DEFAULT (datetime('now')),
+  consentement_le  TEXT,                                 -- loi n° 2024/017 : date du consentement
+  sexe             TEXT CHECK (sexe IN ('M','F')),        -- accords de la lettre (etudiant / etudiante)
+  regime           TEXT CHECK (regime IN ('FI','ALT','MP'))  -- niveau 5 : Formation initiale, Alternance, Master professionnel
 );
 
 CREATE TABLE IF NOT EXISTS personnel (
@@ -25,13 +28,15 @@ CREATE TABLE IF NOT EXISTS personnel (
   prenom            TEXT NOT NULL,
   email             TEXT NOT NULL UNIQUE,
   mot_de_passe      TEXT,
-  fonction          TEXT NOT NULL CHECK (fonction IN ('Direction','Directeur','Administrateur')),
+  fonction          TEXT NOT NULL CHECK (fonction IN ('Direction','Directeur')),
   service           TEXT,
   statut            TEXT NOT NULL DEFAULT 'invite' CHECK (statut IN ('actif','invite','desactive')),
   invitation_hash   TEXT,
   invitation_expire TEXT,
   derniere_connexion TEXT,
-  date_creation     TEXT NOT NULL DEFAULT (datetime('now'))
+  date_creation     TEXT NOT NULL DEFAULT (datetime('now')),
+  doit_changer_mdp  INTEGER NOT NULL DEFAULT 0,            -- 1 = mot de passe initial a remplacer
+  signature_image   TEXT                                   -- PNG de la signature manuscrite (Directeur)
 );
 
 CREATE TABLE IF NOT EXISTS jeton_reset (
@@ -61,7 +66,8 @@ CREATE TABLE IF NOT EXISTS entreprise (
   adresse       TEXT,
   ville         TEXT,
   email_contact TEXT,
-  telephone     TEXT
+  telephone     TEXT,
+  service       TEXT                                     -- service / contact destinataire
 );
 
 CREATE TABLE IF NOT EXISTS demande (
@@ -82,14 +88,17 @@ CREATE TABLE IF NOT EXISTS demande (
   soumise_le       TEXT,
   approuvee_le     TEXT,
   signee_le        TEXT,
-  publiee_le       TEXT
+  publiee_le       TEXT,
+  motif_directeur  TEXT,                                 -- motif d'un renvoi du Directeur vers la Direction
+  dest_civilite    TEXT CHECK (dest_civilite IN ('M','F')),   -- Monsieur / Madame
+  dest_titre       TEXT CHECK (dest_titre IN ('DG','D'))      -- Directeur General / Directeur
 );
 CREATE INDEX IF NOT EXISTS idx_demande_matricule ON demande(matricule);
 CREATE INDEX IF NOT EXISTS idx_demande_statut ON demande(statut);
 
 CREATE TABLE IF NOT EXISTS piece_justificative (
   id_piece      INTEGER PRIMARY KEY AUTOINCREMENT,
-  type_piece    TEXT NOT NULL CHECK (type_piece IN ('quitus_pension','recu_pension','quitus_medical','recu_medical','certificat_scolarite')),
+  type_piece    TEXT NOT NULL CHECK (type_piece IN ('quitus','certificat_scolarite')),
   nom_fichier   TEXT NOT NULL,
   chemin_fichier TEXT NOT NULL,
   mime          TEXT NOT NULL,
@@ -113,11 +122,13 @@ CREATE TABLE IF NOT EXISTS lettre_signee (
   id_lettre        INTEGER PRIMARY KEY AUTOINCREMENT,
   id_demande       INTEGER NOT NULL UNIQUE REFERENCES demande(id_demande) ON DELETE CASCADE,
   reference_lettre TEXT NOT NULL,                        -- N°xxx/UDo/ENSPD/DSE/SFAIP
-  chemin_brouillon TEXT NOT NULL,
-  digest_brouillon TEXT NOT NULL,                        -- SHA-256 hex du PDF a signer
+  chemin_brouillon TEXT NOT NULL,                        -- PDF FINAL prepare (bloc de signature inclus)
+  digest_brouillon TEXT NOT NULL,                        -- SHA-256 hex de ce PDF = donnee signee par le Directeur
+  prepare_le       TEXT,                                 -- date de preparation (validite limitee)
+  date_document    TEXT,                                 -- date imprimee sur la lettre
   chemin_fichier   TEXT,                                 -- PDF signe
   code_verification TEXT,
-  sha256           TEXT,                                 -- SHA-256 hex du PDF signe final
+  sha256           TEXT,                                 -- SHA-256 hex du PDF publie (= digest signe)
   signature        TEXT,                                 -- base64, produite hors serveur
   algo             TEXT,
   date_signature   TEXT,
@@ -153,4 +164,12 @@ CREATE TABLE IF NOT EXISTS journal_audit (
   action      TEXT NOT NULL,
   reference   TEXT,
   detail      TEXT
+);
+
+-- Parametres modifiables par la Direction (calendrier academique des stages, etc.)
+CREATE TABLE IF NOT EXISTS parametre (
+  cle        TEXT PRIMARY KEY,
+  valeur     TEXT NOT NULL,          -- JSON
+  modifie_le TEXT,
+  modifie_par TEXT
 );

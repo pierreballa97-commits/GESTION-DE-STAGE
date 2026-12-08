@@ -10,14 +10,28 @@ const config = require('../config');
  */
 function loadDriver() {
   const wanted = process.env.DB_DRIVER;
+  let erreurBinaire = null;
   if (wanted !== 'node-sqlite') {
-    try { return { name: 'better-sqlite3', Database: require('better-sqlite3') }; }
-    catch (e) { if (wanted === 'better-sqlite3') throw e; }
+    try {
+      const Database = require('better-sqlite3');
+      // Le binaire n'est charge qu'a la premiere ouverture : on l'essaie tout de suite pour detecter
+      // un binaire compile pour une autre version de Node (NODE_MODULE_VERSION different).
+      new Database(':memory:').close();
+      return { name: 'better-sqlite3', Database };
+    } catch (e) {
+      if (wanted === 'better-sqlite3') throw e;
+      erreurBinaire = e;
+    }
   }
   let sqlite;
   try { sqlite = require('node:sqlite'); }
   catch {
-    throw new Error('Aucun moteur SQLite disponible : installez Node.js 22 LTS ou superieur (module integre node:sqlite), ou installez better-sqlite3.');
+    const detail = erreurBinaire && /NODE_MODULE_VERSION/.test(erreurBinaire.message)
+      ? `\n  better-sqlite3 a ete installe avec une autre version de Node.js que celle utilisee (${process.version}).`
+      : '';
+    throw new Error(`Aucun moteur SQLite utilisable avec Node.js ${process.version}.${detail}
+  Solution : installez Node.js 24 LTS (ou 22 LTS) depuis https://nodejs.org, fermez et rouvrez le terminal,
+  puis relancez « npm run setup ». Les versions impaires (21, 23, 25) ne sont pas prises en charge.`);
   }
   return { name: 'node-sqlite', Database: sqlite.DatabaseSync };
 }
@@ -36,6 +50,27 @@ function wrapNodeSqlite(raw) {
   };
 }
 
+/**
+ * Migrations douces : ajoute les colonnes introduites apres la premiere version
+ * sans perdre les donnees d'une base existante.
+ */
+const COLONNES = {
+  etudiant: { consentement_le: 'TEXT', sexe: 'TEXT', regime: 'TEXT' },
+  personnel: { doit_changer_mdp: 'INTEGER NOT NULL DEFAULT 0', signature_image: 'TEXT' },
+  entreprise: { service: 'TEXT' },
+  lettre_signee: { prepare_le: 'TEXT', date_document: 'TEXT' },
+  demande: { motif_directeur: 'TEXT', dest_civilite: 'TEXT', dest_titre: 'TEXT' },
+};
+function migrate(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS parametre (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL, modifie_le TEXT, modifie_par TEXT)`);
+  for (const [table, cols] of Object.entries(COLONNES)) {
+    const existantes = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    for (const [col, type] of Object.entries(cols)) {
+      if (!existantes.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+    }
+  }
+}
+
 function open(file = config.dbPath) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const { name, Database } = loadDriver();
@@ -44,6 +79,7 @@ function open(file = config.dbPath) {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  migrate(db);
   return db;
 }
 

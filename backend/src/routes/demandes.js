@@ -11,11 +11,14 @@ const { nowIso } = require('../utils/dates');
 const { audit } = require('../services/audit');
 const { notify } = require('../services/notify');
 const { demandeApi } = require('../services/serializers');
+const { periodePour, moisEntre } = require('../services/calendrier');
+const { contenuLettre } = require('../services/modeles');
+const { contenuPourDemande, titreParDefaut } = require('../services/lettreDonnees');
 
 const router = express.Router();
 router.use(authenticate);
 
-const { TYPES } = require('../utils/pieces');
+const TYPES = ['quitus', 'certificat_scolarite'];
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date AAAA-MM-JJ').refine((s) => !Number.isNaN(Date.parse(s)), 'date invalide');
 const bool = z.union([z.boolean(), z.enum(['true', 'false'])]).transform((v) => v === true || v === 'true');
 
@@ -25,17 +28,34 @@ const demandeSchema = z.object({
   ville: z.string().trim().max(80).optional().default(''),
   emailEntreprise: z.string().trim().email().optional().or(z.literal('')).default(''),
   destinataire: z.string().trim().max(120).optional().default(''),
-  mission: z.string().trim().max(500).optional().default(''),
-  duree: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1).max(40)),
-  debut: day, fin: day,
+  service: z.string().trim().max(120).optional().default(''),
+  mission: z.string().trim().max(300).optional().default(''),
+  duree: z.any().optional(),            // ignore : la duree est toujours calculee a partir des dates
+  // Periode : celle du calendrier academique de l'ENSPD (modeles officiels). Les dates saisies ne servent
+  // que si la Direction n'a pas encore fixe la periode du niveau.
+  debut: day.optional(), fin: day.optional(),
+  destCivilite: z.enum(['M', 'F']).optional().default('M'),
+  destTitre: z.enum(['DG', 'D']).optional(),
   soumettre: bool.optional().default(false),
-}).refine((d) => d.fin > d.debut, { path: ['fin'], message: 'la date de fin doit suivre la date de debut' });
+}).refine((d) => !d.debut || !d.fin || d.fin > d.debut, { path: ['fin'], message: 'la date de fin doit suivre la date de début' })
+  .refine((d) => !d.debut || !d.fin || (new Date(d.fin) - new Date(d.debut)) / 86400000 <= 366, { path: ['fin'], message: 'un stage ne peut pas dépasser 12 mois' });
+
+/** Periode retenue : calendrier officiel du niveau, sinon dates saisies (obligatoires dans ce cas). */
+function periodeDemande(b, matricule) {
+  const etu = db.prepare('SELECT niveau FROM etudiant WHERE matricule=?').get(matricule);
+  const p = periodePour(etu.niveau);
+  if (p) return { debut: p.debut, fin: p.fin, niveau: etu.niveau };
+  if (!b.debut || !b.fin) throw bad('Données invalides.', [{ champ: 'debut', message: 'la période officielle de votre niveau n’est pas encore publiée : indiquez les dates prévues' }]);
+  return { debut: b.debut, fin: b.fin, niveau: etu.niveau };
+}
+const semaines = (b) => String(Math.max(1, Math.round((new Date(b.fin) - new Date(b.debut)) / 86400000 / 7)));
 
 function ownDemande(req) {
   const id = Number(req.params.id);
   const d = Number.isInteger(id) ? db.prepare('SELECT * FROM demande WHERE id_demande=?').get(id) : null;
   if (!d) throw notFound('Demande introuvable.');
   if (req.user.role === 'etudiant' && d.matricule !== req.user.matricule) throw notFound('Demande introuvable.'); // pas de fuite d'existence
+  if (req.user.role !== 'etudiant' && d.statut === 'brouillon') throw notFound('Demande introuvable.');           // un brouillon reste prive
   if (req.user.role === 'directeur' && !['approuvee', 'signee', 'publiee'].includes(d.statut)) throw forbidden('Dossier non encore approuvé par la Direction.');
   return d;
 }
@@ -59,7 +79,7 @@ function savePieces(files, idDemande) {
 }
 
 function submit(d, user) {
-  if (countPieces(d.id_demande) < TYPES.length) throw bad(`Les ${TYPES.length} pièces justificatives (quitus et reçu de la pension, quitus et reçu de la visite médicale, certificat de scolarité) sont obligatoires.`);
+  if (countPieces(d.id_demande) < 2) throw bad('Les pièces sont obligatoires : le PDF unique des quitus et reçus (visite médicale et inscription) et le certificat de scolarité.');
   const resub = d.statut === 'a_corriger';
   db.prepare(`UPDATE demande SET statut='soumise', soumise_le=?, motif_retour=NULL, doc_motif=NULL WHERE id_demande=?`).run(nowIso(), d.id_demande);
   audit(user, resub ? 'Demande resoumise' : 'Demande soumise', d.reference);
@@ -81,13 +101,15 @@ router.post('/', requireRole('etudiant'), receivePieces, wrap((req, res, next) =
     const dup = db.prepare(`SELECT d.reference FROM demande d JOIN entreprise e USING(id_entreprise)
                             WHERE d.matricule=? AND lower(e.nom)=lower(?) AND d.statut NOT IN ('refusee')`).get(req.user.matricule, b.entreprise);
     if (dup) throw conflict(`Une demande existe déjà pour cette entreprise (${dup.reference}). Une demande = une entreprise = une lettre.`);
-    if (b.soumettre && !TYPES.every((t) => req.files?.[t])) throw bad(`Joignez les ${TYPES.length} pièces justificatives avant de soumettre.`);
+    if (b.soumettre && !(req.files?.quitus && req.files?.certificat_scolarite)) throw bad('Joignez les pièces avant de soumettre : quitus et reçu de visite médicale, quitus et reçu d’inscription, certificat de scolarité.');
+    const per = periodeDemande(b, req.user.matricule);
 
     const id = db.transaction(() => {
-      const ent = db.prepare('INSERT INTO entreprise (nom, adresse, ville, email_contact) VALUES (?,?,?,?)').run(b.entreprise, b.adresse, b.ville, b.emailEntreprise || null);
-      const r = db.prepare(`INSERT INTO demande (reference, date_depot, date_debut_stage, date_fin_stage, statut, matricule, id_entreprise, destinataire, mission, duree)
-                            VALUES (?,?,?,?, 'brouillon', ?,?,?,?,?)`)
-        .run(`TMP-${crypto.randomUUID()}`, nowIso(), b.debut, b.fin, req.user.matricule, ent.lastInsertRowid, b.destinataire, b.mission, b.duree);
+      const ent = db.prepare('INSERT INTO entreprise (nom, adresse, ville, email_contact, service) VALUES (?,?,?,?,?)').run(b.entreprise, b.adresse, b.ville, b.emailEntreprise || null, b.service || null);
+      const r = db.prepare(`INSERT INTO demande (reference, date_depot, date_debut_stage, date_fin_stage, statut, matricule, id_entreprise, destinataire, mission, duree, dest_civilite, dest_titre)
+                            VALUES (?,?,?,?, 'brouillon', ?,?,?,?,?,?,?)`)
+        .run(`TMP-${crypto.randomUUID()}`, nowIso(), per.debut, per.fin, req.user.matricule, ent.lastInsertRowid, b.destinataire, b.mission, semaines(per),
+          b.destCivilite, b.destTitre || titreParDefaut(per.niveau));
       const idd = Number(r.lastInsertRowid);
       db.prepare('UPDATE demande SET reference=? WHERE id_demande=?').run(`STG-${new Date().getFullYear()}-${String(idd).padStart(5, '0')}`, idd);
       savePieces(req.files, idd);
@@ -100,6 +122,28 @@ router.post('/', requireRole('etudiant'), receivePieces, wrap((req, res, next) =
   } catch (e) { cleanup(req.files); next(e); }
 }));
 
+// Apercu fidele de la lettre (meme contenu que le PDF signe) avant creation du dossier
+router.post('/apercu-lettre', requireRole('etudiant'), wrap((req, res) => {
+  const r = z.object({ entreprise: z.string().trim().max(120).optional().default(''), destCivilite: z.enum(['M', 'F']).optional().default('M'),
+    destTitre: z.enum(['DG', 'D']).optional(), debut: day.optional().catch(undefined), fin: day.optional().catch(undefined) }).safeParse(req.body || {});
+  if (!r.success) throw bad('Données invalides.');
+  const b = r.data;
+  const etu = db.prepare('SELECT * FROM etudiant WHERE matricule=?').get(req.user.matricule);
+  const p = periodePour(etu.niveau);
+  res.json({ periodeOfficielle: !!p, contenu: contenuLettre({ etu, entreprise: b.entreprise, destCivilite: b.destCivilite,
+    destTitre: b.destTitre || titreParDefaut(etu.niveau),
+    periode: p || (b.debut && b.fin && b.fin > b.debut ? { debut: b.debut, fin: b.fin, mois: moisEntre(b.debut, b.fin) } : { debut: nowIso().slice(0, 10), fin: nowIso().slice(0, 10), mois: 1 }) }) });
+}));
+
+// Apercu d'un dossier existant (etudiant proprietaire, Direction, Directeur)
+router.get('/:id/apercu-lettre', wrap((req, res) => {
+  const d = ownDemande(req);
+  const l = db.prepare('SELECT reference_lettre, date_document FROM lettre_signee WHERE id_demande=?').get(d.id_demande);
+  const etu = db.prepare('SELECT niveau FROM etudiant WHERE matricule=?').get(d.matricule);
+  res.json({ periodeOfficielle: !!periodePour(etu.niveau),
+    contenu: contenuPourDemande(d, { exigerPeriode: false, referenceLettre: l?.reference_lettre || '', dateDocument: l?.date_document || null }) });
+}));
+
 router.get('/:id', wrap((req, res) => res.json(demandeApi(ownDemande(req), { forRole: req.user.role }))));
 
 router.put('/:id', requireRole('etudiant'), receivePieces, wrap((req, res, next) => {
@@ -109,12 +153,14 @@ router.put('/:id', requireRole('etudiant'), receivePieces, wrap((req, res, next)
     const parsed = demandeSchema.safeParse(req.body);
     if (!parsed.success) throw bad('Données invalides.', parsed.error.issues.map((i) => ({ champ: i.path.join('.'), message: i.message })));
     const b = parsed.data;
+    const per = periodeDemande(b, req.user.matricule);
     const other = db.prepare(`SELECT d.reference FROM demande d JOIN entreprise e USING(id_entreprise)
                               WHERE d.matricule=? AND lower(e.nom)=lower(?) AND d.statut<>'refusee' AND d.id_demande<>?`).get(req.user.matricule, b.entreprise, d.id_demande);
     if (other) throw conflict(`Une demande existe déjà pour cette entreprise (${other.reference}).`);
     db.transaction(() => {
-      db.prepare('UPDATE entreprise SET nom=?, adresse=?, ville=?, email_contact=? WHERE id_entreprise=?').run(b.entreprise, b.adresse, b.ville, b.emailEntreprise || null, d.id_entreprise);
-      db.prepare('UPDATE demande SET date_debut_stage=?, date_fin_stage=?, destinataire=?, mission=?, duree=? WHERE id_demande=?').run(b.debut, b.fin, b.destinataire, b.mission, b.duree, d.id_demande);
+      db.prepare('UPDATE entreprise SET nom=?, adresse=?, ville=?, email_contact=?, service=? WHERE id_entreprise=?').run(b.entreprise, b.adresse, b.ville, b.emailEntreprise || null, b.service || null, d.id_entreprise);
+      db.prepare('UPDATE demande SET date_debut_stage=?, date_fin_stage=?, destinataire=?, mission=?, duree=?, dest_civilite=?, dest_titre=? WHERE id_demande=?')
+        .run(per.debut, per.fin, b.destinataire, b.mission, semaines(per), b.destCivilite, b.destTitre || titreParDefaut(per.niveau), d.id_demande);
       savePieces(req.files, d.id_demande);
     })();
     audit(req.user, 'Demande modifiée', d.reference);
