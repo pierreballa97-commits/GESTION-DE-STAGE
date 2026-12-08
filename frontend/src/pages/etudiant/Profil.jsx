@@ -21,7 +21,7 @@ export default function Profil() {
         <section className="card" style={{ textAlign: 'center' }}>
           <div className="avatar" style={{ width: 84, height: 84, fontSize: 26, margin: '0 auto 12px' }}>{initiales(user.nom)}</div>
           <h2>{user.nom}</h2>
-          <p className="muted">Étudiant(e) · {user.niveau}</p>
+          <p className="muted">Étudiant(e) · niveau {user.niveau}</p>
           <div className="mt"><span className="badge tone-ok">Compte actif</span></div>
           <dl className="kv mt-lg" style={{ gridTemplateColumns: '1fr', textAlign: 'left' }}>
             <div><dt className="small">Matricule</dt><dd>{user.matricule}</dd></div>
@@ -39,7 +39,7 @@ export default function Profil() {
             <p className="sub">Données verrouillées après vérification par l’administration.</p>
             <div className="grid-2">
               <Field label="Filière"><input className="input" readOnly value={user.filiere} /></Field>
-              <Field label="Niveau"><input className="input" readOnly value={user.niveau} /></Field>
+              <Field label="Niveau"><input className="input" readOnly value={`Niveau ${user.niveau}`} /></Field>
             </div>
             <div className="row between mt-lg">
               <button className="link-btn" onClick={() => setModal(true)}>Modifier le mot de passe</button>

@@ -32,13 +32,15 @@ export const FILIERES = [
   'Génie électrique et énergétique',
   'Génie civil',
   'Génie mécanique et industriel',
+  'Génie des procédés',
 ];
 export const FILIERE_CODE = {
   'Génie informatique et télécommunications': 'GIT',
   'Génie électrique et énergétique': 'GEE',
   'Génie civil': 'GCI',
   'Génie mécanique et industriel': 'GMI',
+  'Génie des procédés': 'GPR',
 };
-export const NIVEAUX = ['3A', '4A', '5A'];
+export const NIVEAUX = ['1', '2', '3', '4', '5'];
 export const ANNEE = '2026-2027';
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useStage } from '../../context/StageContext';
@@ -8,9 +8,10 @@ import Icon from '../../components/Icon';
 import LetterPreview from '../../components/LetterPreview';
 import { ANNEE } from '../../data/mock';
 import { duree, fmtDateLong } from '../../utils';
+import { PIECES, PIECE_TYPES } from '../../pieces';
 
 const ETAPES = ['Informations', 'Lettre & justificatifs', 'Récapitulatif'];
-const VIDE = { entreprise: '', destinataire: 'Monsieur le Directeur', adresse: '', contact: '', debut: '', fin: '', mission: '' };
+const VIDE = { entreprise: '', destinataire: 'Monsieur le Directeur Général', adresse: '', contact: '', debut: '', fin: '', mission: '' };
 
 function Upload({ label, fichier, onPick }) {
   return (
@@ -32,8 +33,7 @@ export default function NouvelleDemande() {
   const [etape, setEtape] = useState(0);
   const [f, setF] = useState(VIDE);
   const [errs, setErrs] = useState({});
-  const [quitus, setQuitus] = useState(null);
-  const [certificat, setCertificat] = useState(null);
+  const [pieces, setPieces] = useState({});
   const [certifie, setCertifie] = useState(false);
   const [draftId, setDraftId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +52,7 @@ export default function NouvelleDemande() {
     return !Object.keys(x).length;
   };
   const donnees = () => ({ ...f, emailEntreprise: '', duree: dur?.semaines || 1 });
-  const fichiers = () => ({ quitus, certificat_scolarite: certificat });
+  const fichiers = () => pieces;
   const brouillon = async () => {
     if (!valider1()) { setEtape(0); return toast('Complétez les informations du stage (entreprise, adresse, dates) pour enregistrer un brouillon.'); }
     setBusy(true);
@@ -61,7 +61,7 @@ export default function NouvelleDemande() {
   };
   const suivant = () => {
     if (etape === 0 && !valider1()) return;
-    if (etape === 1 && !(quitus && certificat)) return setErrs({ pieces: 'Joignez le quitus de paiement et le certificat de scolarité.' });
+    if (etape === 1 && !PIECE_TYPES.every((t) => pieces[t])) return setErrs({ pieces: 'Joignez les 5 pièces : quitus et reçu de la pension, quitus et reçu de la visite médicale, certificat de scolarité.' });
     setErrs({}); setEtape(etape + 1);
   };
   const soumettre = async () => {
@@ -92,7 +92,7 @@ export default function NouvelleDemande() {
               <Field label="Nom d’étudiant"><input className="input" readOnly value={user.nom} /></Field>
               <Field label="Matricule"><input className="input" readOnly value={user.matricule} /></Field>
               <Field label="Filière"><input className="input" readOnly value={user.filiere} /></Field>
-              <Field label="Niveau / Année académique"><input className="input" readOnly value={`${user.niveau} · ${ANNEE}`} /></Field>
+              <Field label="Niveau / Année académique"><input className="input" readOnly value={`Niveau ${user.niveau} · ${ANNEE}`} /></Field>
             </div>
             <h2 className="mt-lg">Informations relatives au stage</h2>
             <div className="grid-2 mt">
@@ -108,7 +108,7 @@ export default function NouvelleDemande() {
               <Field label="Date de début" required error={errs.debut}><input className="input" type="date" value={f.debut} onChange={set('debut')} /></Field>
               <Field label="Date de fin" required error={errs.fin}><input className="input" type="date" value={f.fin} onChange={set('fin')} /></Field>
               <Field label="Durée calculée"><input className="input" readOnly value={dur ? `${dur.semaines} semaines · ${dur.jours} jours` : '—'} /></Field>
-              <Field label="Sujet / mission principale" hint="Facultatif · reprise dans la lettre générée"><textarea className="textarea" value={f.mission} onChange={set('mission')} placeholder="Décrivez brièvement la mission prévue." /></Field>
+              <Field label="Sujet / mission principale" hint="Facultatif · transmis à la Direction (non repris dans la lettre officielle)"><textarea className="textarea" value={f.mission} onChange={set('mission')} placeholder="Décrivez brièvement la mission prévue." /></Field>
             </div>
           </section>
         </div>
@@ -123,10 +123,9 @@ export default function NouvelleDemande() {
           </section>
           <section className="card">
             <h2>Pièces justificatives</h2>
-            <p className="sub">Joignez les deux documents obligatoires.</p>
+            <p className="sub">Joignez les cinq documents obligatoires (PDF, JPG ou PNG, 5 Mo maximum chacun).</p>
             <div className="stack">
-              <Upload label="Quitus de paiement" fichier={quitus} onPick={setQuitus} />
-              <Upload label="Certificat de scolarité" fichier={certificat} onPick={setCertificat} />
+              {PIECES.map((x) => <Upload key={x.type} label={x.libelle} fichier={pieces[x.type]} onPick={(file) => setPieces((o) => ({ ...o, [x.type]: file }))} />)}
               {errs.pieces && <Notice type="err">{errs.pieces}</Notice>}
               <Notice type="info">La lettre est générée par la plateforme : vous n’avez pas à la téléverser.</Notice>
             </div>
@@ -139,13 +138,12 @@ export default function NouvelleDemande() {
           <h2>Récapitulatif avant soumission</h2>
           <dl className="kv mt">
             <dt>Étudiant</dt><dd>{user.nom} · {user.matricule}</dd>
-            <dt>Filière / Niveau</dt><dd>{user.filiere} · {user.niveau}</dd>
+            <dt>Filière / Niveau</dt><dd>{user.filiere} · niveau {user.niveau}</dd>
             <dt>Entreprise</dt><dd>{f.entreprise}</dd>
             <dt>Destinataire</dt><dd>{f.destinataire}</dd>
             <dt>Adresse</dt><dd>{f.adresse}</dd>
             <dt>Période</dt><dd>{fmtDateLong(f.debut)} – {fmtDateLong(f.fin)} ({dur?.semaines} semaines)</dd>
-            <dt>Quitus de paiement</dt><dd>{quitus?.name}</dd>
-            <dt>Certificat de scolarité</dt><dd>{certificat?.name}</dd>
+            {PIECES.map((x) => <Fragment key={x.type}><dt>{x.libelle}</dt><dd>{pieces[x.type]?.name}</dd></Fragment>)}
           </dl>
           <label className="checkbox mt-lg"><input type="checkbox" checked={certifie} onChange={(e) => setCertifie(e.target.checked)} />Je certifie l’exactitude des informations et l’authenticité des documents transmis.</label>
         </section>

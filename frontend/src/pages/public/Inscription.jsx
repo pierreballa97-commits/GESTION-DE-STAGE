@@ -54,7 +54,7 @@ export default function Inscription() {
             <select className="select" value={f.filiere} onChange={set('filiere')}><option value="">Sélectionnez votre filière</option>{FILIERES.map((x) => <option key={x}>{x}</option>)}</select>
           </Field>
           <Field label="Niveau" required error={err.niveau}>
-            <select className="select" value={f.niveau} onChange={set('niveau')}><option value="">Sélectionnez votre niveau</option>{NIVEAUX.map((x) => <option key={x}>{x}</option>)}</select>
+            <select className="select" value={f.niveau} onChange={set('niveau')}><option value="">Sélectionnez votre niveau</option>{NIVEAUX.map((x) => <option key={x} value={x}>Niveau {x}</option>)}</select>
           </Field>
           <Field label="Téléphone"><input className="input" value={f.tel} onChange={set('tel')} placeholder="+237 XXX XXX XXX" /></Field>
           <Field label="Mot de passe" required error={err.pwd}><PasswordInput value={f.pwd} onChange={set('pwd')} placeholder="Créer un mot de passe" invalid={!!err.pwd} /></Field>

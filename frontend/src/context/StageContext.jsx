@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from './AuthContext';
+import { PIECES, PIECE_TYPES } from '../pieces';
 
 const StageContext = createContext(null);
 export const useStage = () => useContext(StageContext);
 
-const DOC_CODES = { 'Quitus de paiement': 'quitus', 'Certificat de scolarité': 'certificat_scolarite', 'Informations de la demande': 'autre' };
+const DOC_CODES = { ...Object.fromEntries(PIECES.map((x) => [x.libelle, x.type])), 'Informations de la demande': 'autre' };
 const VIDE = { demandes: [], notifications: [], comptes: [], journal: [] };
 const LISTE = { etudiant: '/demandes', direction: '/direction/demandes', directeur: '/directeur/demandes' };
 
@@ -60,8 +61,7 @@ export function StageProvider({ children }) {
       f.set('entreprise', data.entreprise); f.set('destinataire', data.destinataire || ''); f.set('adresse', data.adresse || '');
       f.set('emailEntreprise', data.emailEntreprise || ''); f.set('mission', data.mission || ''); f.set('duree', String(data.duree || '1'));
       f.set('debut', data.debut); f.set('fin', data.fin); f.set('soumettre', soumettre ? 'true' : 'false');
-      if (files?.quitus) f.set('quitus', files.quitus);
-      if (files?.certificat_scolarite) f.set('certificat_scolarite', files.certificat_scolarite);
+      PIECE_TYPES.forEach((t) => { if (files?.[t]) f.set(t, files[t]); });
       return f;
     };
 
@@ -80,7 +80,7 @@ export function StageProvider({ children }) {
         const d = stateRef.current.demandes.find((x) => x.id === id);
         if (!d) throw new Error('Demande introuvable.');
         if (!fichier) return post(`/demandes/${d.idDemande}/soumettre`);
-        const champ = d.docCode === 'quitus' ? 'quitus' : 'certificat_scolarite';
+        const champ = PIECE_TYPES.includes(d.docCode) ? d.docCode : 'certificat_scolarite';
         const form = formOf({ ...d, emailEntreprise: d.emailEntreprise }, { [champ]: fichier }, true);
         const r = await api(`/demandes/${d.idDemande}`, { method: 'PUT', form });
         await refresh();

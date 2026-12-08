@@ -1,4 +1,5 @@
 const { db } = require('../db');
+const { LIBELLES } = require('../utils/pieces');
 
 const fmtDate = (s) => (s ? String(s) : null);
 
@@ -18,7 +19,7 @@ function demandeApi(d, { withPieces = true, forRole = 'etudiant' } = {}) {
   const out = {
     id: d.reference,
     idDemande: d.id_demande,
-    etu: { nom: `${etu.prenom} ${etu.nom}`, matricule: etu.matricule, niveau: etu.niveau, filiere: etu.filiere },
+    etu: { nom: `${etu.prenom} ${etu.nom}`, prenom: etu.prenom, nomFamille: etu.nom, matricule: etu.matricule, niveau: etu.niveau, filiere: etu.filiere },
     entreprise: ent.nom,
     destinataire: d.destinataire,
     adresse: [ent.adresse, ent.ville].filter(Boolean).join(', '),
@@ -34,7 +35,7 @@ function demandeApi(d, { withPieces = true, forRole = 'etudiant' } = {}) {
     publieeLe: fmtDate(d.publiee_le),
     motif: d.motif_retour,
     docMotif: d.doc_motif,
-    docMotifLibelle: ({ quitus: 'Quitus de paiement', certificat_scolarite: 'Certificat de scolarité', autre: 'Informations de la demande' })[d.doc_motif] || d.doc_motif,
+    docMotifLibelle: ({ ...LIBELLES, autre: 'Informations de la demande' })[d.doc_motif] || d.doc_motif,
   };
   if (withPieces) out.pieces = piecesOf(d.id_demande);
   if (lettre?.date_signature && cert && forRole !== 'etudiant') {

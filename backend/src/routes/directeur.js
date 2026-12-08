@@ -14,6 +14,8 @@ const { notify } = require('../services/notify');
 const { sendMail } = require('../services/mail');
 const { demandeApi } = require('../services/serializers');
 const { generateLetterPdf, stampSignedPdf, writeFile } = require('../services/letter');
+const visuel = require('../services/visuel');
+const multer = require('multer');
 
 const router = express.Router();
 router.use(authenticate, requireRole('directeur'));
@@ -68,6 +70,44 @@ router.post('/certificat/revoquer', wrap((req, res) => {
   res.json({ message: 'Certificat révoqué. Aucune nouvelle signature n\'est possible avant d\'en enregistrer un autre.' });
 }));
 
+// ====================== Visuel de signature : signature personnelle + cachet ======================
+// Images fournies par le Directeur lui-meme ; apposees sur la lettre au moment de la signature.
+const visuelUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 2 } })
+  .fields([{ name: 'signature', maxCount: 1 }, { name: 'cachet', maxCount: 1 }]);
+
+router.get('/visuel', wrap((req, res) => res.json(visuel.has(req.user.id))));
+
+router.post('/visuel', (req, res, next) => visuelUpload(req, res, (err) => {
+  if (err) return next(err.code === 'LIMIT_FILE_SIZE' ? bad('Image trop volumineuse (2 Mo maximum).') : bad('Envoi invalide.'));
+  next();
+}), wrap((req, res) => {
+  let n = 0;
+  for (const type of visuel.TYPES) {
+    const f = req.files?.[type]?.[0];
+    if (!f) continue;
+    if (!visuel.save(req.user.id, type, f.buffer)) throw bad(`Le fichier « ${type === 'cachet' ? 'cachet' : 'signature'} » doit être une image PNG ou JPG.`);
+    n += 1;
+  }
+  if (!n) throw bad('Aucune image reçue : envoyez la signature et/ou le cachet.');
+  audit(req.user, 'Visuel de signature mis à jour', null, visuel.TYPES.filter((t) => req.files?.[t]).join(' + '));
+  res.json(visuel.has(req.user.id));
+}));
+
+router.get('/visuel/:type', wrap((req, res) => {
+  const buf = visuel.get(req.user.id, req.params.type);
+  if (!buf) throw notFound('Aucune image enregistrée.');
+  res.setHeader('Content-Type', visuel.kindOf(buf) === 'png' ? 'image/png' : 'image/jpeg');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buf);
+}));
+
+router.delete('/visuel/:type', wrap((req, res) => {
+  if (!visuel.TYPES.includes(req.params.type)) throw notFound('Type inconnu.');
+  visuel.remove(req.user.id, req.params.type);
+  audit(req.user, 'Visuel de signature supprimé', null, req.params.type);
+  res.json(visuel.has(req.user.id));
+}));
+
 // ====================== Signature ======================
 function requireValidCert(userId) {
   const c = activeCert(userId);
@@ -104,7 +144,7 @@ router.post('/demandes/:id/signature/preparer', wrap(async (req, res) => {
     digest: l.digest_brouillon, algorithme: 'SHA-256', typeCle: key.asymmetricKeyType, demoSigningDisponible: config.demoServerSigning,
     instruction: 'Signez les 32 octets de ce digest (hex) avec votre clé privée, sur votre poste/dispositif sécurisé, puis envoyez la signature en base64.',
     brouillonUrl: `/api/directeur/demandes/${d.id_demande}/signature/brouillon`,
-    certificat: certApi(cert),
+    certificat: certApi(cert), visuel: visuel.has(req.user.id),
   });
 }));
 
@@ -142,6 +182,7 @@ router.post('/demandes/:id/signature', validate(z.object({ signature: z.string()
     unsignedBytes: fs.readFileSync(l.chemin_brouillon), signataire: req.user.nom, fonction: 'Directeur de l\'ENSPD',
     dateSignature, certificat: cert, digestHex: l.digest_brouillon, signatureB64: signature,
     codeVerification: code, reference: d.reference, referenceLettre: l.reference_lettre,
+    signatureImage: visuel.get(req.user.id, 'signature'), cachetImage: visuel.get(req.user.id, 'cachet'),
   });
   const file = writeFile('lettres', `${d.reference}-signee.pdf`, signedPdf);
   const algo = algoLabel(crypto.createPublicKey(cert.cle_publique));

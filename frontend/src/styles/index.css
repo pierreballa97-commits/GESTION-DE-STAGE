@@ -330,3 +330,20 @@ table.table { width: 100%; border-collapse: collapse; }
   .letter .lh { grid-template-columns: 1fr; }
   .letter .meta { flex-direction: column; }
 }
+
+/* Lettre : en-tete et blocs du modele officiel */
+.letter .lh2 { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.letter .lh2 > img { height: 54px; width: auto; }
+.letter.compact .lh2 > img { height: 28px; }
+.letter .inst { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; font-family: Arial, Helvetica, sans-serif; font-size: 5.6px; line-height: 1.35; color: #1a3373; }
+.letter .inst b, .letter .inst i, .letter .inst span { display: block; }
+.letter .inst i { font-weight: 400; }
+.letter.compact .inst { font-size: 3px; }
+.letter .dest { display: grid; gap: 1px; justify-items: center; text-align: center; width: 56%; margin: 8px 0 8px auto; }
+.letter .dest span { font-size: .9em; }
+.letter .obj2 { margin: 6px 0; }
+.letter .cols { border-top: 0; }
+.letter .cols > div:first-child { border-right: 1px solid #222; padding-right: 8px; }
+.letter .cols p { text-indent: 1.4em; margin: 0; }
+.letter .cols p + p { margin-top: .5em; }
+.letter .dirlabel { text-align: right; margin: 10px 8% 4px 0; }

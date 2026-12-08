@@ -26,11 +26,11 @@ const dossier = (r, over = {}) => {
   Object.entries(f).forEach(([k, v]) => { r = r.field(k, v); });
   return r;
 };
-const withPieces = (r) => r.attach('quitus', PDF, { filename: 'quitus.pdf', contentType: 'application/pdf' })
-  .attach('certificat_scolarite', PDF, { filename: 'cert.pdf', contentType: 'application/pdf' });
+const TYPES5 = ['quitus_pension', 'recu_pension', 'quitus_medical', 'recu_medical', 'certificat_scolarite'];
+const withPieces = (r, types = TYPES5) => types.reduce((q, t) => q.attach(t, PDF, { filename: `${t}.pdf`, contentType: 'application/pdf' }), r);
 
 test('matricule : format annee + G + 5 chiffres', async () => {
-  const base = { nom: 'Test', prenom: 'Format', email: 'fmt@mail.cm', password: 'Secret123', filiere: 'GIT', niveau: '3A' };
+  const base = { nom: 'Test', prenom: 'Format', email: 'fmt@mail.cm', password: 'Secret123', filiere: 'GIT', niveau: '3' };
   for (const m of ['ENSPD-2026-0318', '23G587', '23X00587', '2023G00587', '23G0058']) {
     const r = await request(app).post('/api/auth/inscription').send({ ...base, matricule: m });
     assert.equal(r.status, 400, `${m} doit etre refuse`);
@@ -38,7 +38,7 @@ test('matricule : format annee + G + 5 chiffres', async () => {
 });
 
 test('inscription -> activation -> connexion etudiant', async () => {
-  const body = { matricule: '22G00001', nom: 'Mballa', prenom: 'Aline', email: 'aline@mail.cm', password: 'Secret123', filiere: 'Génie informatique et télécommunications', niveau: '4A' };
+  const body = { matricule: '22G00001', nom: 'Mballa', prenom: 'Aline', email: 'aline@mail.cm', password: 'Secret123', filiere: 'Génie informatique et télécommunications', niveau: '4' };
   let r = await request(app).post('/api/auth/inscription').send(body);
   assert.equal(r.status, 201); assert.match(r.body.devCode, /^\d{6}$/);
   // connexion avant activation refusee
@@ -90,11 +90,13 @@ test('etudiant : validations du depot', async () => {
   assert.equal(r.status, 400, 'fin avant debut');
   r = await dossier(request(app).post('/api/demandes').set(auth(S.etu)), { soumettre: 'true' });
   assert.equal(r.status, 400, 'soumission sans pieces');
+  r = await withPieces(dossier(request(app).post('/api/demandes').set(auth(S.etu)), { soumettre: 'true', entreprise: 'Incomplet SA' }), TYPES5.slice(0, 4));
+  assert.equal(r.status, 400, 'soumission avec 4 pieces sur 5');
   r = await dossier(request(app).post('/api/demandes').set(auth(S.etu)))
-    .attach('quitus', Buffer.from('MZ-pas-un-pdf'), { filename: 'virus.pdf', contentType: 'application/pdf' });
+    .attach('quitus_pension', Buffer.from('MZ-pas-un-pdf'), { filename: 'virus.pdf', contentType: 'application/pdf' });
   assert.equal(r.status, 400, 'contenu non PDF deguise');
   r = await dossier(request(app).post('/api/demandes').set(auth(S.etu)))
-    .attach('quitus', Buffer.from('x'), { filename: 'a.exe', contentType: 'application/x-msdownload' });
+    .attach('quitus_pension', Buffer.from('x'), { filename: 'a.exe', contentType: 'application/x-msdownload' });
   assert.equal(r.status, 400, 'format refuse');
   r = await request(app).post('/api/demandes').send({});
   assert.equal(r.status, 401);
@@ -103,14 +105,14 @@ test('etudiant : validations du depot', async () => {
 test('depot, soumission, une demande = une entreprise', async () => {
   let r = await withPieces(dossier(request(app).post('/api/demandes').set(auth(S.etu)), { soumettre: 'true' }));
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.match(r.body.id, /^STG-\d{4}-\d{5}$/); assert.equal(r.body.statut, 'soumise'); assert.equal(r.body.pieces.length, 2);
+  assert.match(r.body.id, /^STG-\d{4}-\d{5}$/); assert.equal(r.body.statut, 'soumise'); assert.equal(r.body.pieces.length, 5);
   S.id = r.body.idDemande; S.ref = r.body.id;
   r = await withPieces(dossier(request(app).post('/api/demandes').set(auth(S.etu)), { entreprise: 'CAMTEL' }));
   assert.equal(r.status, 409, 'meme entreprise');
 });
 
 test('cloisonnement : un autre etudiant ne voit pas le dossier', async () => {
-  await request(app).post('/api/auth/inscription').send({ matricule: '22G00009', nom: 'Foe', prenom: 'Luc', email: 'luc@mail.cm', password: 'Secret123', filiere: 'GEE', niveau: '3A' });
+  await request(app).post('/api/auth/inscription').send({ matricule: '22G00009', nom: 'Foe', prenom: 'Luc', email: 'luc@mail.cm', password: 'Secret123', filiere: 'GEE', niveau: '3' });
   await request(app).post('/api/auth/activation').send({ email: 'luc@mail.cm', code: outbox.at(-1).text.match(/: (\d{6})/)[1] });
   const r0 = await request(app).post('/api/auth/etudiant/connexion').send({ identifiant: '22G00009', password: 'Secret123' });
   S.etu2 = r0.body.token;
@@ -127,7 +129,7 @@ test('Direction : renvoi motive -> correction -> resoumission', async () => {
   assert.equal(r.status, 200); assert.equal(r.body.length, 1);
   r = await request(app).post(`/api/direction/demandes/${S.id}/renvoyer`).set(auth(S.dn)).send({ motif: 'x' });
   assert.equal(r.status, 400, 'motif precis obligatoire');
-  r = await request(app).post(`/api/direction/demandes/${S.id}/renvoyer`).set(auth(S.dn)).send({ motif: 'Le quitus est illisible, merci de le rescanner.', docMotif: 'quitus' });
+  r = await request(app).post(`/api/direction/demandes/${S.id}/renvoyer`).set(auth(S.dn)).send({ motif: 'Le quitus est illisible, merci de le rescanner.', docMotif: 'quitus_pension' });
   assert.equal(r.status, 200); assert.equal(r.body.statut, 'a_corriger');
   r = await request(app).post(`/api/direction/demandes/${S.id}/approuver`).set(auth(S.dn));
   assert.equal(r.status, 409, 'transition interdite');
@@ -135,7 +137,7 @@ test('Direction : renvoi motive -> correction -> resoumission', async () => {
   assert.ok(r.body.notifications.some((n) => n.type === 'a_corriger' && n.texte.includes('illisible')));
   r = await request(app).put(`/api/demandes/${S.id}`).set(auth(S.etu))
     .field('entreprise', 'Camtel').field('mission', 'Developpement web').field('duree', '2 mois').field('debut', '2027-01-10').field('fin', '2027-03-10').field('soumettre', 'true')
-    .attach('quitus', PDF, { filename: 'quitus2.pdf', contentType: 'application/pdf' });
+    .attach('quitus_pension', PDF, { filename: 'quitus2.pdf', contentType: 'application/pdf' });
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.statut, 'soumise'); assert.equal(r.body.motif, null);
 });
 
@@ -165,6 +167,18 @@ test('Direction approuve ; Directeur signe hors serveur ; signature invalide rej
   assert.equal(r.status, 400);
   r = await request(app).get(`/api/directeur/demandes/${S.id}/signature/brouillon`).set(auth(S.dir));
   assert.equal(r.status, 200); assert.equal(r.headers['content-type'], 'application/pdf');
+  // visuel : signature personnelle + cachet (PNG), refus d'un faux fichier
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  r = await request(app).post('/api/directeur/visuel').set(auth(S.dn)).attach('signature', PNG, { filename: 's.png' });
+  assert.equal(r.status, 403, 'la Direction ne gere pas le visuel');
+  r = await request(app).post('/api/directeur/visuel').set(auth(S.dir)).attach('signature', Buffer.from('pas une image'), { filename: 'x.png' });
+  assert.equal(r.status, 400);
+  r = await request(app).post('/api/directeur/visuel').set(auth(S.dir)).attach('signature', PNG, { filename: 's.png' }).attach('cachet', PNG, { filename: 'c.png' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await request(app).get('/api/directeur/visuel').set(auth(S.dir));
+  assert.deepEqual(r.body, { signature: true, cachet: true });
+  r = await request(app).get('/api/directeur/visuel/signature').set(auth(S.dir));
+  assert.equal(r.status, 200); assert.match(r.headers['content-type'], /image\/png/);
   r = await request(app).post(`/api/directeur/demandes/${S.id}/signature`).set(auth(S.dir)).send({ signature: sign(S.digest) });
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.statut, 'signee');
   // regle 8 : apres signature le Directeur n'a ni telechargement ni publication
@@ -249,4 +263,22 @@ test('jeton falsifie / expire refuse, certificat : cle privee jamais acceptee', 
   const priv = crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' });
   const r = await request(app).post('/api/directeur/certificat').set(auth(S.dir)).send({ serie: 'X-1234', autorite: 'AC', validiteDu: '2026-01-01', validiteAu: '2030-01-01', clePublique: priv });
   assert.equal(r.status, 400);
+});
+
+test('niveaux 1 a 5 acceptes, ancien format 3A refuse', async () => {
+  const base = { nom: 'Niv', prenom: 'Test', password: 'Secret123', filiere: 'GIT' };
+  for (const n of ['3A', '0', '6', 'A']) {
+    const r = await request(app).post('/api/auth/inscription').send({ ...base, matricule: '23G00700', email: 'niv@mail.cm', niveau: n });
+    assert.equal(r.status, 400, `niveau ${n} doit etre refuse`);
+  }
+  const r = await request(app).post('/api/auth/inscription').send({ ...base, matricule: '23G00701', email: 'niv5@mail.cm', niveau: '5' });
+  assert.equal(r.status, 201);
+});
+
+test('textes de la lettre : modele officiel', () => {
+  const { textesLettre } = require('../src/utils/lettre-texte');
+  const t = textesLettre({ destinataire: 'Monsieur le Directeur Général', debut: '2026-07-06', fin: '2026-08-28' });
+  assert.equal(t.fr.length, 7); assert.equal(t.en.length, 7);
+  assert.match(t.fr.join(' '), /du 06 juillet au 28 août 2026/);
+  assert.match(t.en.join(' '), /two \(02\) months/);
 });

@@ -37,7 +37,7 @@ export default function FileDossiers() {
               {rows.length === 0 && <EmptyRow cols={7} />}
               {rows.map((d) => (
                 <tr key={d.id}>
-                  <td className="ref">{d.id}</td><td><b>{d.etu.nom}</b></td><td>{d.etu.niveau} · {FILIERE_CODE[d.etu.filiere]}</td><td>{d.entreprise}</td>
+                  <td className="ref">{d.id}</td><td><b>{d.etu.nom}</b></td><td>Niveau {d.etu.niveau} · {FILIERE_CODE[d.etu.filiere]}</td><td>{d.entreprise}</td>
                   <td>{fmtDate(d.soumiseLe)}</td><td><Badge statut={d.statut} court /></td>
                   <td className="right"><Link to={`/direction/dossiers/${d.id}`} className="small">Examiner →</Link></td>
                 </tr>

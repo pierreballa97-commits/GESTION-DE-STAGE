@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const config = require('../config');
 const { bad } = require('../utils/errors');
+const { TYPES } = require('../utils/pieces');
 
 const dir = path.join(config.uploadDir, 'pieces');
 fs.mkdirSync(dir, { recursive: true });
@@ -17,12 +18,12 @@ const storage = multer.diskStorage({
 
 const uploader = multer({
   storage,
-  limits: { fileSize: config.maxFileBytes, files: 2 },
+  limits: { fileSize: config.maxFileBytes, files: TYPES.length },
   fileFilter: (_req, file, cb) =>
     ALLOWED[file.mimetype] ? cb(null, true) : cb(bad('Format refusé : PDF, JPG ou PNG uniquement.')),
 });
 
-const pieceFields = uploader.fields([{ name: 'quitus', maxCount: 1 }, { name: 'certificat_scolarite', maxCount: 1 }]);
+const pieceFields = uploader.fields(TYPES.map((name) => ({ name, maxCount: 1 })));
 
 // Verifie la signature binaire reelle (le type MIME declare par le client n'est pas fiable)
 function magicOk(file) {

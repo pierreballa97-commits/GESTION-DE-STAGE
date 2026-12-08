@@ -7,8 +7,9 @@ import LetterPreview from '../../components/LetterPreview';
 import PieceViewer from '../../components/PieceViewer';
 import { FILIERE_CODE } from '../../data/mock';
 import { fmtDateLong, fmtDate } from '../../utils';
+import { PIECES, PIECE_TYPES } from '../../pieces';
 
-const DOCS = ['Certificat de scolarité', 'Quitus de paiement', 'Informations de la demande'];
+const DOCS = [...PIECES.map((x) => x.libelle), 'Informations de la demande'];
 
 export default function Instruction() {
   const { id } = useParams();
@@ -17,7 +18,7 @@ export default function Instruction() {
   const navigate = useNavigate();
   const d = demandes.find((x) => x.id === id);
   const [onglet, setOnglet] = useState('lettre');
-  const [checks, setChecks] = useState({ lettre: false, quitus: false, certificat: false });
+  const [checks, setChecks] = useState(Object.fromEntries(['lettre', ...PIECE_TYPES].map((k) => [k, false])));
   const [modal, setModal] = useState(false);
   const [doc, setDoc] = useState(DOCS[0]);
   const [motif, setMotif] = useState('');
@@ -39,7 +40,7 @@ export default function Instruction() {
         <section className="card">
           <h2>Identité et stage</h2>
           <dl className="kv mt" style={{ gridTemplateColumns: '1fr' }}>
-            {[['Étudiant', d.etu.nom], ['Matricule', d.etu.matricule], ['Filière / Niveau', `${FILIERE_CODE[d.etu.filiere]} · ${d.etu.niveau}`], ['Entreprise', d.entreprise], ['Période', `${fmtDate(d.debut)} – ${fmtDate(d.fin)}`], ['Durée', `${d.duree} semaine(s)`], ['Mission', d.mission || '—']].map(([k, v]) => (
+            {[['Étudiant', d.etu.nom], ['Matricule', d.etu.matricule], ['Filière / Niveau', `${FILIERE_CODE[d.etu.filiere]} · niveau ${d.etu.niveau}`], ['Entreprise', d.entreprise], ['Période', `${fmtDate(d.debut)} – ${fmtDate(d.fin)}`], ['Durée', `${d.duree} semaine(s)`], ['Mission', d.mission || '—']].map(([k, v]) => (
               <div key={k}><dt className="small">{k}</dt><dd>{v}</dd></div>
             ))}
           </dl>
@@ -47,11 +48,11 @@ export default function Instruction() {
         <section className="card">
           <h2>Pièces pour le contrôle</h2>
           <div className="tabs mt">
-            {[['lettre', 'Lettre générée'], ['quitus', 'Quitus'], ['certificat', 'Certificat']].map(([k, l]) => <button key={k} className={onglet === k ? 'active' : ''} onClick={() => setOnglet(k)}>{l}</button>)}
+            {[['lettre', 'Lettre générée'], ...PIECES.map((x) => [x.type, x.court])].map(([k, l]) => <button key={k} className={onglet === k ? 'active' : ''} onClick={() => setOnglet(k)}>{l}</button>)}
           </div>
           {onglet === 'lettre' ? <LetterPreview demande={d} /> : (
             (() => {
-            const p = (d.pieces || []).find((x) => x.type === (onglet === 'quitus' ? 'quitus' : 'certificat_scolarite'));
+            const p = (d.pieces || []).find((x) => x.type === onglet);
             return p ? <PieceViewer path={pieceUrl(d.id, p.id)} nom={p.nom} /> : <div className="fake-doc"><div>Pièce non fournie.</div></div>;
           })()
           )}
@@ -63,15 +64,14 @@ export default function Instruction() {
               <div className="stack mt">
                 <b className="small">Contrôle de conformité</b>
                 <label className="checkbox"><input type="checkbox" checked={checks.lettre} onChange={(e) => setChecks({ ...checks, lettre: e.target.checked })} />Lettre générée cohérente</label>
-                <label className="checkbox"><input type="checkbox" checked={checks.quitus} onChange={(e) => setChecks({ ...checks, quitus: e.target.checked })} />Quitus de paiement lisible et valide</label>
-                <label className="checkbox"><input type="checkbox" checked={checks.certificat} onChange={(e) => setChecks({ ...checks, certificat: e.target.checked })} />Certificat de scolarité présent</label>
+                {PIECES.map((x) => <label className="checkbox" key={x.type}><input type="checkbox" checked={checks[x.type]} onChange={(e) => setChecks({ ...checks, [x.type]: e.target.checked })} />{x.libelle} : lisible et valide</label>)}
                 <button className="btn btn-success btn-block" disabled={!tout || busy} onClick={async () => {
                   setBusy(true);
                   try { await approve(d.id); toast('Dossier approuvé et transmis au Directeur.'); navigate('/direction/dossiers'); }
                   catch (e) { toast(e.message); setBusy(false); }
                 }}>Approuver le dossier</button>
                 <button className="btn btn-danger-outline btn-block" onClick={() => setModal(true)}>Retourner pour correction</button>
-                <p className="small muted">Cochez les trois contrôles pour activer l’approbation.</p>
+                <p className="small muted">Cochez tous les contrôles pour activer l’approbation.</p>
               </div>
             ) : (
               <div className="mt stack"><Notice type="info">Ce dossier n’est plus modifiable par la Direction ({d.statut === 'a_corriger' ? 'en attente de correction par l’étudiant' : 'déjà traité'}).</Notice></div>

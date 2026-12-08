@@ -19,7 +19,7 @@ CREATE TABLE demande (id_demande INT AUTO_INCREMENT PRIMARY KEY, reference VARCH
   matricule VARCHAR(15) NOT NULL, id_entreprise INT NOT NULL, destinataire VARCHAR(120), mission VARCHAR(500), duree VARCHAR(40),
   motif_retour VARCHAR(500), doc_motif VARCHAR(30), soumise_le DATETIME, approuvee_le DATETIME, signee_le DATETIME, publiee_le DATETIME,
   FOREIGN KEY (matricule) REFERENCES etudiant(matricule), FOREIGN KEY (id_entreprise) REFERENCES entreprise(id_entreprise));
-CREATE TABLE piece_justificative (id_piece INT AUTO_INCREMENT PRIMARY KEY, type_piece ENUM('quitus','certificat_scolarite') NOT NULL,
+CREATE TABLE piece_justificative (id_piece INT AUTO_INCREMENT PRIMARY KEY, type_piece ENUM('quitus_pension','recu_pension','quitus_medical','recu_medical','certificat_scolarite') NOT NULL,
   nom_fichier VARCHAR(200) NOT NULL, chemin_fichier VARCHAR(300) NOT NULL, mime VARCHAR(40) NOT NULL, taille INT NOT NULL,
   date_ajout DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, id_demande INT NOT NULL, UNIQUE (id_demande, type_piece),
   FOREIGN KEY (id_demande) REFERENCES demande(id_demande) ON DELETE CASCADE);

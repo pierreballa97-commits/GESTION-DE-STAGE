@@ -11,6 +11,7 @@ const { demandeApi } = require('../services/serializers');
 const { verifySignedLetter } = require('../services/signature');
 const { sendMail } = require('../services/mail');
 
+const { TYPES: TYPES_PIECES } = require('../utils/pieces');
 const router = express.Router();
 router.use(authenticate, requireRole('direction'));
 
@@ -71,7 +72,7 @@ router.post('/demandes/:id/approuver', wrap((req, res) => {
 
 router.post('/demandes/:id/renvoyer', validate(z.object({
   motif: z.string().trim().min(10, 'précisez le motif (10 caractères minimum)').max(500),
-  docMotif: z.enum(['quitus', 'certificat_scolarite', 'autre']).default('autre'),
+  docMotif: z.enum([...TYPES_PIECES, 'autre']).default('autre'),
 })), wrap(async (req, res) => {
   const d = load(req);
   needStatut(d, ['soumise', 'en_controle']);

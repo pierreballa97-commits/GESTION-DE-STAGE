@@ -50,6 +50,7 @@ export default function ControleSignature() {
       <PageHead title="Contrôle final avant signature" subtitle="Contrôlez le document, le certificat et l’empreinte avant de déclencher la signature.">
         <Badge statut="approuvee" />
       </PageHead>
+      {prep?.visuel && !(prep.visuel.signature && prep.visuel.cachet) && <div style={{ marginBottom: 18 }}><Notice type="warn" title="Signature personnelle ou cachet manquant">La lettre sera signée sans {!prep.visuel.signature && !prep.visuel.cachet ? 'votre signature personnelle ni votre cachet' : !prep.visuel.signature ? 'votre signature personnelle' : 'votre cachet'}. <Link to="/directeur/certificat">Les ajouter →</Link></Notice></div>}
       {erreur && <div style={{ marginBottom: 18 }}><Notice type="err" title="Signature impossible pour le moment">{erreur} <Link to="/directeur/certificat">Gérer mon certificat →</Link></Notice></div>}
       <div className="grid-eq">
         <section className="card"><h2>Document à signer</h2><p className="sub">{d.id} · {d.etu.nom} · {d.entreprise}</p><LetterPreview demande={d} />

@@ -15,7 +15,7 @@ const { demandeApi } = require('../services/serializers');
 const router = express.Router();
 router.use(authenticate);
 
-const TYPES = ['quitus', 'certificat_scolarite'];
+const { TYPES } = require('../utils/pieces');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date AAAA-MM-JJ').refine((s) => !Number.isNaN(Date.parse(s)), 'date invalide');
 const bool = z.union([z.boolean(), z.enum(['true', 'false'])]).transform((v) => v === true || v === 'true');
 
@@ -59,7 +59,7 @@ function savePieces(files, idDemande) {
 }
 
 function submit(d, user) {
-  if (countPieces(d.id_demande) < 2) throw bad('Les 2 pièces justificatives (quitus et certificat de scolarité) sont obligatoires.');
+  if (countPieces(d.id_demande) < TYPES.length) throw bad(`Les ${TYPES.length} pièces justificatives (quitus et reçu de la pension, quitus et reçu de la visite médicale, certificat de scolarité) sont obligatoires.`);
   const resub = d.statut === 'a_corriger';
   db.prepare(`UPDATE demande SET statut='soumise', soumise_le=?, motif_retour=NULL, doc_motif=NULL WHERE id_demande=?`).run(nowIso(), d.id_demande);
   audit(user, resub ? 'Demande resoumise' : 'Demande soumise', d.reference);
@@ -81,7 +81,7 @@ router.post('/', requireRole('etudiant'), receivePieces, wrap((req, res, next) =
     const dup = db.prepare(`SELECT d.reference FROM demande d JOIN entreprise e USING(id_entreprise)
                             WHERE d.matricule=? AND lower(e.nom)=lower(?) AND d.statut NOT IN ('refusee')`).get(req.user.matricule, b.entreprise);
     if (dup) throw conflict(`Une demande existe déjà pour cette entreprise (${dup.reference}). Une demande = une entreprise = une lettre.`);
-    if (b.soumettre && !(req.files?.quitus && req.files?.certificat_scolarite)) throw bad('Joignez les 2 pièces justificatives avant de soumettre.');
+    if (b.soumettre && !TYPES.every((t) => req.files?.[t])) throw bad(`Joignez les ${TYPES.length} pièces justificatives avant de soumettre.`);
 
     const id = db.transaction(() => {
       const ent = db.prepare('INSERT INTO entreprise (nom, adresse, ville, email_contact) VALUES (?,?,?,?)').run(b.entreprise, b.adresse, b.ville, b.emailEntreprise || null);

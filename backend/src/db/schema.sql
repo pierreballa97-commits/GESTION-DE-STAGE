@@ -89,7 +89,7 @@ CREATE INDEX IF NOT EXISTS idx_demande_statut ON demande(statut);
 
 CREATE TABLE IF NOT EXISTS piece_justificative (
   id_piece      INTEGER PRIMARY KEY AUTOINCREMENT,
-  type_piece    TEXT NOT NULL CHECK (type_piece IN ('quitus','certificat_scolarite')),
+  type_piece    TEXT NOT NULL CHECK (type_piece IN ('quitus_pension','recu_pension','quitus_medical','recu_medical','certificat_scolarite')),
   nom_fichier   TEXT NOT NULL,
   chemin_fichier TEXT NOT NULL,
   mime          TEXT NOT NULL,

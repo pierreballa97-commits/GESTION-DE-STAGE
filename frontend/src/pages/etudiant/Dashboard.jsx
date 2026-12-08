@@ -41,7 +41,7 @@ export default function Dashboard() {
                   <tr key={d.id}>
                     <td className="ref">{d.id}<small>{d.entreprise}</small></td>
                     <td>{fmtDate(d.soumiseLe)}</td>
-                    <td>{d.etu.niveau} · {FILIERE_CODE[d.etu.filiere]}</td>
+                    <td>Niveau {d.etu.niveau} · {FILIERE_CODE[d.etu.filiere]}</td>
                     <td><Badge statut={d.statut} court /></td>
                     <td className="right"><Link to={`/etudiant/demandes/${d.id}`} className="small">Consulter →</Link></td>
                   </tr>
@@ -67,7 +67,7 @@ export default function Dashboard() {
             <h2>À retenir</h2>
             <ul className="bullets">
               <li>Une demande correspond à une entreprise destinataire.</li>
-              <li>Préparez le quitus et le certificat de scolarité avant la soumission.</li>
+              <li>Préparez les 5 pièces avant la soumission : quitus et reçu de la pension, quitus et reçu de la visite médicale, certificat de scolarité.</li>
             </ul>
           </section>
         </aside>

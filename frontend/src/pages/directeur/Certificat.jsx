@@ -2,12 +2,67 @@ import { useEffect, useState } from 'react';
 import { useToast } from '../../context/UIContext';
 import Icon from '../../components/Icon';
 import { Field, Notice, PageHead } from '../../components/ui';
-import { api } from '../../api/client';
+import { api, apiBlob } from '../../api/client';
 import { generateKeyPair, hasKey, forgetKey, signingSupported } from '../../crypto/signing';
 import { fmtDate } from '../../utils';
 
 const plusUnAn = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
+
+// Visuel de signature : image de la signature personnelle + image du cachet, apposées sur chaque lettre signée.
+function VisuelSignature() {
+  const toast = useToast();
+  const [etat, setEtat] = useState(null);
+  const [prev, setPrev] = useState({});
+  const [files, setFiles] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const charger = async () => {
+    try {
+      const e = await api('/directeur/visuel');
+      const next = {};
+      for (const t of ['signature', 'cachet']) if (e[t]) next[t] = URL.createObjectURL(await apiBlob(`/directeur/visuel/${t}`));
+      setEtat(e);
+      setPrev((old) => { Object.values(old).forEach((u) => URL.revokeObjectURL(u)); return next; });
+    } catch (e2) { setErr(e2.message); }
+  };
+  useEffect(() => { charger(); }, []); // eslint-disable-line
+  const enregistrer = async () => {
+    setErr(''); setBusy(true);
+    try {
+      const form = new FormData();
+      if (files.signature) form.set('signature', files.signature);
+      if (files.cachet) form.set('cachet', files.cachet);
+      await api('/directeur/visuel', { method: 'POST', form });
+      setFiles({}); await charger(); toast('Signature et cachet enregistrés.');
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const supprimer = async (t) => {
+    try { await api(`/directeur/visuel/${t}`, { method: 'DELETE' }); await charger(); toast('Image supprimée.'); } catch (e) { setErr(e.message); }
+  };
+  const bloc = (t, titre) => (
+    <div className="stack">
+      <b>{titre}</b>
+      <div className="fake-doc" style={{ minHeight: 120, display: 'grid', placeItems: 'center', background: '#fff' }}>
+        {prev[t] ? <img src={prev[t]} alt={titre} style={{ maxWidth: '100%', maxHeight: 110 }} /> : <span className="muted small">Aucune image enregistrée</span>}
+      </div>
+      <input className="input" type="file" accept="image/png,image/jpeg" onChange={(e) => setFiles({ ...files, [t]: e.target.files[0] })} data-testid={`visuel-${t}`} />
+      {files[t] && <span className="small muted">Prêt à enregistrer : {files[t].name}</span>}
+      {etat?.[t] && <button className="btn btn-danger-outline btn-sm" onClick={() => supprimer(t)}>Supprimer l’image</button>}
+    </div>
+  );
+  return (
+    <section className="card" style={{ marginTop: 20 }}>
+      <h2>Signature personnelle et cachet</h2>
+      <p className="sub">Ces deux images sont apposées sur chaque lettre que vous signez, au-dessus de « Le Directeur / The Director ».</p>
+      {etat && !(etat.signature && etat.cachet) && <div style={{ marginBottom: 14 }}><Notice type="warn" title="Visuel incomplet">Sans l’une de ces images, la lettre sera signée numériquement mais sans le visuel correspondant.</Notice></div>}
+      <div className="grid-2">{bloc('signature', 'Signature personnelle')}{bloc('cachet', 'Cachet')}</div>
+      <div className="mt"><Notice type="info">Utilisez de préférence des images PNG à fond transparent (2 Mo maximum). Elles sont stockées sur le serveur, visibles uniquement par vous. La valeur de la signature repose sur votre clé privée, pas sur ces images.</Notice></div>
+      {err && <div className="mt"><Notice type="err">{err}</Notice></div>}
+      <div className="row mt-lg"><button className="btn btn-primary" disabled={busy || !(files.signature || files.cachet)} onClick={enregistrer}>Enregistrer les images</button></div>
+    </section>
+  );
+}
 
 export default function Certificat() {
   const toast = useToast();
@@ -91,6 +146,7 @@ export default function Certificat() {
           <ul className="rules mt">{['Contrôle de la période de validité', 'Contrôle de la révocation du certificat', 'Vérification de la signature avec la clé publique', 'Horodatage serveur et empreinte du PDF'].map((x) => <li key={x} className="ok"><span className="c"><Icon name="check" /></span>{x}</li>)}</ul>
         </section>
       </div>
+      <VisuelSignature />
     </>
   );
 }

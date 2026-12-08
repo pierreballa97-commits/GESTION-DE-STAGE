@@ -5,6 +5,7 @@ import { ETAPES, ETAPE_COURANTE, FILIERE_CODE } from '../../data/mock';
 import { useToast } from '../../context/UIContext';
 import { downloadBlob, openBlob } from '../../api/client';
 import { fmtDateLong, fmtDateTime } from '../../utils';
+import { PIECES } from '../../pieces';
 
 // Le PDF signé est servi par le backend, uniquement après publication par la Direction.
 export function telechargerLettre(d, lettreUrl, toast) {
@@ -14,7 +15,7 @@ const taille = (o) => (o >= 1048576 ? `${(o / 1048576).toFixed(1).replace('.', '
 
 function etatDoc(d, cle) {
   if (cle === 'lettre') return { publiee: 'Disponible', signee: 'Signée – en attente de publication', approuvee: 'En attente de signature' }[d.statut] || 'Version préremplie';
-  if (d.statut === 'a_corriger' && d.docMotif?.toLowerCase().includes(cle === 'quitus' ? 'quitus' : 'certificat')) return 'À corriger';
+  if (d.statut === 'a_corriger' && d.docCode === cle) return 'À corriger';
   return ['approuvee', 'signee', 'publiee'].includes(d.statut) ? 'Validé' : d.statut === 'en_controle' ? 'Contrôle administratif' : 'Reçu';
 }
 
@@ -50,12 +51,12 @@ export default function Detail() {
               <dt>Destinataire</dt><dd>{d.destinataire}</dd>
               <dt>Période</dt><dd>{fmtDateLong(d.debut)} – {fmtDateLong(d.fin)}</dd>
               <dt>Durée</dt><dd>{d.duree} semaine(s)</dd>
-              <dt>Filière / Niveau</dt><dd>{FILIERE_CODE[d.etu.filiere]} · {d.etu.niveau}</dd>
+              <dt>Filière / Niveau</dt><dd>{FILIERE_CODE[d.etu.filiere]} · niveau {d.etu.niveau}</dd>
             </dl>
           </section>
           <section className="card">
             <h2>Documents du dossier</h2>
-            {[['lettre', 'Lettre de recommandation', 'Générée par la plateforme · PDF', null], ['quitus', 'Quitus de paiement', null, 'quitus'], ['certificat', 'Certificat de scolarité', null, 'certificat_scolarite']].map(([k, t, m, type]) => {
+            {[['lettre', 'Lettre de recommandation', 'Générée par la plateforme · PDF', null], ...PIECES.map((x) => [x.type, x.libelle, null, x.type])].map(([k, t, m, type]) => {
               const p = type && (d.pieces || []).find((x) => x.type === type);
               return (
                 <div className="docrow" key={k}><span className="pdf">PDF</span>

@@ -1,4 +1,5 @@
-import { fakeHash, fmtDateLong, duree } from '../utils';
+import { fakeHash } from '../utils';
+import { textesLettre, dateFr, dateEn } from '../lettre';
 
 // Pseudo QR décoratif de l'aperçu HTML. Le PDF final contient un vrai QR code généré par le serveur.
 function Qr({ value }) {
@@ -18,46 +19,55 @@ function Qr({ value }) {
 
 export default function LetterPreview({ demande, signee = false, compact = false }) {
   const e = demande.etu;
-  const dur = duree(demande.debut, demande.fin);
-  const semaines = dur ? dur.semaines : demande.duree;
   const date = demande.signeLe || demande.soumiseLe || new Date().toISOString();
+  const tx = textesLettre({ destinataire: demande.destinataire, debut: demande.debut, fin: demande.fin });
+  // Nom affiche comme sur le modele : NOM PRENOM(S) en majuscules
+  const prenom = e.prenom || '';
+  const famille = e.nomFamille || (prenom && e.nom?.startsWith(prenom) ? e.nom.slice(prenom.length).trim() : e.nom || '');
+  const nomAffiche = `${famille} ${prenom}`.trim().toUpperCase();
+  const refLettre = `${String(demande.id).replace('STG-', '')}/UDo/ENSPD/DSE/SFAIP`;
+  const periodeOk = demande.debut && demande.fin;
   return (
     <div className={`letter ${compact ? 'compact' : ''}`}>
-      <div className="lh">
-        <div><b>Université de Douala</b>École Nationale Supérieure Polytechnique de Douala</div>
-        <img src="/assets/logo.png" alt="Logo Polytech ENSPD" />
-        <div><b>The University of Douala</b>National Advanced School of Engineering of Douala</div>
-      </div>
-      <hr />
-      <div className="meta">
-        <span>N° {demande.id.replace('STG-', '')}/UDo/ENSPD/DSE/SFAIP</span>
-        <span>Douala, le {fmtDateLong(date)}</span>
-      </div>
-      <p style={{ marginTop: 8 }}><b>À {demande.destinataire}</b><br />{demande.entreprise}<br />{demande.adresse}</p>
-      <div className="obj">Objet : lettre de recommandation de stage</div>
-      <p><b>Nom : </b>{e.nom} · <b>Niveau : </b>{e.niveau} · <b>Filière : </b>{e.filiere}</p>
-      <div className="cols" style={{ marginTop: 8 }}>
-        <div>
-          <h5>Français</h5>
-          <p>Monsieur, j’ai l’honneur de recommander à votre bienveillante attention l’étudiant(e) {e.nom}, inscrit(e) en niveau {e.niveau}, filière {e.filiere}, matricule {e.matricule}.</p>
-          <p>Il/elle sollicite un stage au sein de {demande.entreprise} du {fmtDateLong(demande.debut)} au {fmtDateLong(demande.fin)}, soit {semaines} semaines. Nous vous remercions de l’accueil que vous voudrez bien lui réserver.</p>
+      <div className="lh2">
+        <img src="/assets/logo-udo.jpg" alt="Université de Douala" />
+        <div className="inst">
+          <div><b>REPUBLIQUE DU CAMEROUN</b><i>Paix – Travail – Patrie</i><span>-------------</span><b>UNIVERSITE DE DOUALA</b><span>-----------</span><b>ECOLE NATIONALE SUPERIEURE POLYTECHNIQUE DE DOUALA</b><span>-----------</span><b>B.P. 2701 Douala<br />Tél. (237) 697 542 240<br />Site web : www.enspd-udo.cm</b></div>
+          <div><b>REPUBLIC OF CAMEROON</b><i>Peace – Work – Fatherland</i><span>-------------</span><b>THE UNIVERSITY OF DOUALA</b><span>-----------</span><b>NATIONAL HIGHER POLYTECHNIC SCHOOL OF DOUALA</b><span>-----------</span><b>P.O.Box:2701 Douala<br />Phone :(237) 697 542 240<br />Email: contact@enspd-udo.cm</b></div>
         </div>
-        <div>
-          <h5>English</h5>
-          <p>Dear Sir, I have the honour to recommend to your kind attention the student {e.nom}, enrolled in level {e.niveau}, {e.filiere}, registration number {e.matricule}.</p>
-          <p>He/she is applying for an internship at {demande.entreprise} from {fmtDateLong(demande.debut)} to {fmtDateLong(demande.fin)}, i.e. {semaines} weeks. We thank you in advance for your kind reception.</p>
-        </div>
+        <img src="/assets/logo-enspd.png" alt="Logo Polytech ENSPD" />
       </div>
+      <div className="meta" style={{ marginTop: 10 }}>
+        <b>N/Réf.: {refLettre}</b>
+        <b>Douala, le {dateFr(date)} / the {dateEn(date)}</b>
+      </div>
+      <div className="dest">
+        <b>Le Directeur / The Director</b>
+        <b>À / To</b>
+        <b>{tx.destinataireFr}</b>
+        <i>{tx.destinataireEn}</i>
+        <b>{String(demande.entreprise || '').toUpperCase()}</b>
+        {demande.adresse && <span>{demande.adresse}</span>}
+      </div>
+      <p className="obj2"><b>Objet : Recommandation pour un stage académique</b><br /><i>Subject: Recommendation for an academic internship</i></p>
+      <p><b>Nom de l’étudiant(e) / <i>Name of the student</i> : {nomAffiche}</b><br /><b>Niveau / Level : {e.niveau} &nbsp; Filière / Branch : {String(e.filiere || '').toUpperCase()}</b></p>
+      {periodeOk ? (
+        <div className="cols" style={{ marginTop: 8 }}>
+          <div>{tx.fr.map((p, i) => <p key={i}>{p}</p>)}</div>
+          <div>{tx.en.map((p, i) => <p key={i}>{p}</p>)}</div>
+        </div>
+      ) : <p className="muted">Renseignez les dates du stage pour afficher le texte de la lettre.</p>}
+      <div className="dirlabel"><b>Le Directeur / The Director</b></div>
       {signee ? (
         <div className="sign">
           <Qr value={demande.id} />
           <div>
-            <b>Signé électroniquement (PAdES) · Directeur de l’ENSPD</b><br />
+            <b>Signature personnelle, cachet et signature électronique (PAdES) apposés par le Directeur</b><br />
             Réf. {demande.id} · Vérification : /verification/{demande.id}
           </div>
         </div>
       ) : (
-        <div className="sign pending">Zone de signature électronique PAdES (apposée par le Directeur après approbation)</div>
+        <div className="sign pending">Emplacement de la signature et du cachet du Directeur, et de la signature électronique (apposés après approbation)</div>
       )}
     </div>
   );

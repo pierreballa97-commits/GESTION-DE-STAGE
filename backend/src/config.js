@@ -29,8 +29,8 @@ module.exports = {
   demoServerSigning: !isProd && process.env.DEMO_SERVER_SIGNING === 'true',
   demoKeyPath: abs(process.env.DEMO_KEY_PATH || './demo-keys/directeur-private.pem'),
   annee: process.env.ANNEE_ACADEMIQUE || '2026-2027',
-  filieres: ['Génie informatique et télécommunications', 'Génie électrique et énergétique', 'Génie civil', 'Génie mécanique et industriel'],
-  filiereCodes: { GIT: 'Génie informatique et télécommunications', GEE: 'Génie électrique et énergétique', GCI: 'Génie civil', GMI: 'Génie mécanique et industriel' },
-  niveaux: ['3A', '4A', '5A'],
+  filieres: ['Génie informatique et télécommunications', 'Génie électrique et énergétique', 'Génie civil', 'Génie mécanique et industriel', 'Génie des procédés'],
+  filiereCodes: { GIT: 'Génie informatique et télécommunications', GEE: 'Génie électrique et énergétique', GCI: 'Génie civil', GMI: 'Génie mécanique et industriel', GPR: 'Génie des procédés' },
+  niveaux: ['1', '2', '3', '4', '5'], // niveau d'études : 1 à 5
   root,
 };

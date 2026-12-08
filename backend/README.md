@@ -24,7 +24,7 @@ Le frontend (dossier `../frontend`) est déjà relié à cette API.
 | 2 | Inscription libre = étudiants seulement | `/auth/inscription` ; comptes Direction créés par le Directeur (`/directeur/comptes`) |
 | 3 | Invitation individuelle, temporaire, à usage unique | jeton aléatoire (hash SHA-256 en base), 72 h, aucun mot de passe provisoire |
 | 4 | 1 demande = 1 entreprise = 1 lettre | refus (409) d'une 2e demande active pour la même entreprise |
-| 5 | 2 pièces (quitus + certificat de scolarité), lettre générée | Multer (PDF/JPG/PNG, 5 Mo, contrôle du contenu réel) ; PDF généré avec pdf-lib |
+| 5 | 5 pièces (quitus et reçu de la pension, quitus et reçu de la visite médicale, certificat de scolarité), lettre générée | Multer (PDF/JPG/PNG, 5 Mo, contrôle du contenu réel) ; PDF généré avec pdf-lib |
 | 6 | Direction : approuver ou renvoyer avec motif précis | `/direction/demandes/:id/approuver` · `renvoyer` (motif ≥ 10 car.) · `refuser` |
 | 7 | Clé privée jamais sur le serveur | le serveur ne stocke que la **clé publique** ; il fournit le *digest* à signer, le Directeur signe sur son poste/dispositif et renvoie la signature, vérifiée côté serveur |
 | 8 | Après signature : « Signée – en attente de publication » ; Directeur sans téléchargement ni publication | statut `signee` ; `/lettre` et `/publier` interdits au Directeur |
@@ -67,7 +67,7 @@ Authentification : en-tête `Authorization: Bearer <token>`. Erreurs : `{ "erreu
 - `GET|PATCH /moi` · `POST /moi/mot-de-passe {actuel,nouveau}`
 
 **Étudiant** (`/api/demandes`, multipart pour création/modification)
-- `GET /` · `POST /` (champs : entreprise, adresse, ville, emailEntreprise, destinataire, mission, duree, debut, fin, soumettre ; fichiers `quitus`, `certificat_scolarite`)
+- `GET /` · `POST /` (champs : entreprise, adresse, ville, emailEntreprise, destinataire, mission, duree, debut, fin, soumettre ; fichiers `quitus_pension`, `recu_pension`, `quitus_medical`, `recu_medical`, `certificat_scolarite`)
 - `GET /:id` · `PUT /:id` (brouillon ou à corriger) · `POST /:id/soumettre` · `DELETE /:id` (brouillon)
 - `GET /:id/pieces/:idPiece` · `GET /:id/lettre` (après publication)
 
