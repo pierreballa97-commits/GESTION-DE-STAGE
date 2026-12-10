@@ -44,11 +44,11 @@ export default function Comptes() {
                 <tr key={c.id} className={c.archive ? 'row-archived' : ''}><td><b>{c.nom}</b></td><td>{c.email}</td><td>{c.service}</td><td>{c.derniere ? fmtDateTime(c.derniere) : '—'}</td>
                   <td><span className={`badge tone-${LIB[c.statut][1]}`}>{LIB[c.statut][0]}</span></td>
                   <td>{c.archive ? 'Archivé' : '—'}</td>
-                  <td className="right">
+                  <td className="right" style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
                     {c.statut === 'desactive'
-                      ? <button className="link-btn small" onClick={() => statut(c, 'actif')}>Réactiver</button>
-                      : <button className="link-btn small txt-err" onClick={() => statut(c, 'desactive')}>Désactiver</button>}
-                    <button className="link-btn small" onClick={() => archiver(c)}>{c.archive ? 'Désarchiver' : 'Archiver'}</button>
+                      ? <button className="link-btn small" style={{ fontSize: "1.1rem" }} title="Réactiver" onClick={() => statut(c, 'actif')}>↻</button>
+                      : <button className="link-btn small txt-err" style={{ fontSize: "1.1rem" }} title="Désactiver" onClick={() => statut(c, 'desactive')}>⊘</button>}
+                    <button className="link-btn small" style={{ fontSize: "1.1rem" }} title={c.archive ? 'Désarchiver' : 'Archiver'} onClick={() => archiver(c)}>{c.archive ? '↩' : '📦'}</button>
                   </td></tr>
               ))}
             </tbody>

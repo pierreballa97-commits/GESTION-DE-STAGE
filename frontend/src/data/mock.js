@@ -41,6 +41,6 @@ export const FILIERE_CODE = {
   'Génie mécanique et industriel': 'GMI',
   'Génie des procédés': 'GPR',
 };
-export const NIVEAUX = ['1', '2', '3', '4', '5'];
+export const NIVEAUX = ['TC1', 'TC2', '3A', '4A', '5A'];
 export const ANNEE = '2026-2027';
 

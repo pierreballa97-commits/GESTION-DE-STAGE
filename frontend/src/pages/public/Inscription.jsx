@@ -5,7 +5,7 @@ import { Field, PasswordInput, Notice } from '../../components/ui';
 import { FILIERES, NIVEAUX } from '../../data/mock';
 import { api } from '../../api/client';
 
-const VIDE = { matricule: '', email: '', nom: '', prenom: '', filiere: '', niveau: '', tel: '', pwd: '' };
+const VIDE = { matricule: '', email: '', nom: '', prenom: '', filiere: '', niveau: '', sexe: '', tel: '', pwd: '' };
 
 export default function Inscription() {
   const navigate = useNavigate();
@@ -24,6 +24,7 @@ export default function Inscription() {
     if (!f.prenom.trim()) x.prenom = 'Champ obligatoire';
     if (!f.filiere) x.filiere = 'Sélectionnez votre filière';
     if (!f.niveau) x.niveau = 'Sélectionnez votre niveau';
+    if (!f.sexe) x.sexe = 'Indiquez Masculin ou Féminin';
     if (f.pwd.length < 8 || !/[A-Za-z]/.test(f.pwd) || !/\d/.test(f.pwd)) x.pwd = '8 caractères minimum, avec au moins une lettre et un chiffre';
     if (!ok) x.ok = 'Vous devez accepter le traitement de vos données';
     setErr(x);
@@ -32,7 +33,7 @@ export default function Inscription() {
     try {
       const r = await api('/auth/inscription', { method: 'POST', body: {
         matricule: f.matricule.trim().toUpperCase(), nom: f.nom.trim(), prenom: f.prenom.trim(), email: f.email.trim(), password: f.pwd,
-        filiere: f.filiere, niveau: f.niveau, telephone: f.tel.trim() || undefined } });
+        filiere: f.filiere, niveau: f.niveau, sexe: f.sexe, consentement: ok, telephone: f.tel.trim() || undefined } });
       navigate('/activation', { state: { ...f, devCode: r.devCode } });
     } catch (er) {
       setErr({ api: er.message });
@@ -55,6 +56,9 @@ export default function Inscription() {
           </Field>
           <Field label="Niveau" required error={err.niveau}>
             <select className="select" value={f.niveau} onChange={set('niveau')}><option value="">Sélectionnez votre niveau</option>{NIVEAUX.map((x) => <option key={x} value={x}>Niveau {x}</option>)}</select>
+          </Field>
+          <Field label="Sexe" required error={err.sexe}>
+            <select className="select" value={f.sexe} onChange={set('sexe')}><option value="">Sélectionnez</option><option value="M">Masculin</option><option value="F">Féminin</option></select>
           </Field>
           <Field label="Téléphone"><input className="input" value={f.tel} onChange={set('tel')} placeholder="+237 XXX XXX XXX" /></Field>
           <Field label="Mot de passe" required error={err.pwd}><PasswordInput value={f.pwd} onChange={set('pwd')} placeholder="Créer un mot de passe" invalid={!!err.pwd} /></Field>

@@ -18,11 +18,11 @@ function authenticate(req, _res, next) {
 
   if (payload.role === 'etudiant') {
     const e = db.prepare('SELECT * FROM etudiant WHERE matricule=?').get(payload.sub);
-    if (!e || !e.actif) return next(unauthorized('Compte indisponible.'));
+    if (!e || !e.actif || e.archive) return next(unauthorized('Compte indisponible.'));
     req.user = { role: 'etudiant', id: e.matricule, matricule: e.matricule, nom: `${e.prenom} ${e.nom}`, email: e.email };
   } else {
     const p = db.prepare('SELECT * FROM personnel WHERE id_personnel=?').get(Number(payload.sub));
-    if (!p || p.statut !== 'actif' || STAFF_ROLE[p.fonction] !== payload.role) return next(unauthorized('Compte indisponible.'));
+    if (!p || p.statut !== 'actif' || p.archive || STAFF_ROLE[p.fonction] !== payload.role) return next(unauthorized('Compte indisponible.'));
     req.user = { role: payload.role, id: p.id_personnel, nom: `${p.prenom} ${p.nom}`, email: p.email, fonction: p.fonction };
   }
   next();
