@@ -347,3 +347,6 @@ table.table { width: 100%; border-collapse: collapse; }
 .letter .cols p { text-indent: 1.4em; margin: 0; }
 .letter .cols p + p { margin-top: .5em; }
 .letter .dirlabel { text-align: right; margin: 10px 8% 4px 0; }
+
+.row-archived { opacity: 0.5; background: #f3f4f6; }
+.row-archived td { color: #6b7280; }

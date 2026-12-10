@@ -41,7 +41,7 @@ export default function Comptes() {
             <thead><tr><th>Nom complet</th><th>E-mail institutionnel</th><th>Service</th><th>Dernière connexion</th><th>Statut</th><th>Archive</th><th /></tr></thead>
             <tbody>
               {comptes.map((c) => (
-                <tr key={c.id}><td><b>{c.nom}</b></td><td>{c.email}</td><td>{c.service}</td><td>{c.derniere ? fmtDateTime(c.derniere) : '—'}</td>
+                <tr key={c.id} className={c.archive ? 'row-archived' : ''}><td><b>{c.nom}</b></td><td>{c.email}</td><td>{c.service}</td><td>{c.derniere ? fmtDateTime(c.derniere) : '—'}</td>
                   <td><span className={`badge tone-${LIB[c.statut][1]}`}>{LIB[c.statut][0]}</span></td>
                   <td>{c.archive ? 'Archivé' : '—'}</td>
                   <td className="right">

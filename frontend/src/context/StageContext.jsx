@@ -7,7 +7,7 @@ const StageContext = createContext(null);
 export const useStage = () => useContext(StageContext);
 
 const DOC_CODES = { ...Object.fromEntries(PIECES.map((x) => [x.libelle, x.type])), 'Informations de la demande': 'autre' };
-const VIDE = { demandes: [], notifications: [], comptes: [], journal: [] };
+const VIDE = { demandes: [], notifications: [], comptes: [], etudiants: [], journal: [] };
 const LISTE = { etudiant: '/demandes', direction: '/direction/demandes', directeur: '/directeur/demandes' };
 
 // docMotif : libellé affiché par les pages ; docCode : valeur technique renvoyée par l'API
@@ -25,16 +25,17 @@ export function StageProvider({ children }) {
   const refresh = useCallback(async () => {
     if (!role) { setState(VIDE); setReady(false); return; }
     try {
-      const [demandes, notif, comptes, journal] = await Promise.all([
+      const [demandes, notif, comptes, journal, etudiants] = await Promise.all([
         api(LISTE[role]),
         api('/notifications'),
         role === 'directeur' ? api('/directeur/comptes') : [],
         role === 'directeur' ? api('/journal?limite=200') : [],
+        role === 'direction' ? api('/direction/etudiants') : [],
       ]);
       setState({
         demandes: demandes.map(norm),
         notifications: notif.notifications.map((n) => ({ ...n, role, type: n.ton })),
-        comptes, journal,
+        comptes, journal, etudiants,
       });
     } catch { /* erreur réseau ponctuelle : on garde l'état précédent */ }
     setReady(true);
@@ -105,6 +106,11 @@ export function StageProvider({ children }) {
       },
       async setCompteStatut(id, statut) {
         const r = await api(`/directeur/comptes/${id}/statut`, { method: 'PATCH', body: { statut } });
+        await refresh();
+        return r;
+      },
+      async setEtudiantArchive(matricule, archive) {
+        const r = await api(`/direction/etudiants/${matricule}/archive`, { method: 'PATCH', body: { archive } });
         await refresh();
         return r;
       },

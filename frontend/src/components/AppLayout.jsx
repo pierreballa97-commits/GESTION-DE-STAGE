@@ -12,7 +12,7 @@ const NAV = {
   },
   direction: {
     titre: 'Espace Direction', espace: 'Espace Direction', base: '/direction',
-    items: [['', 'Vue d’ensemble'], ['/dossiers', 'Dossiers à traiter'], ['/lettres', 'Lettres à publier'], ['/archives', 'Archives'], ['/notifications', 'Notifications']],
+    items: [['', 'Vue d’ensemble'], ['/dossiers', 'Dossiers à traiter'], ['/etudiants', 'Étudiants'], ['/lettres', 'Lettres à publier'], ['/archives', 'Archives'], ['/notifications', 'Notifications']],
   },
   directeur: {
     titre: 'Espace Directeur', espace: 'Espace Directeur', base: '/directeur',

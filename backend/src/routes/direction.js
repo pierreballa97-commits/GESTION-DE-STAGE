@@ -153,3 +153,20 @@ router.post('/demandes/:id/publier', wrap(async (req, res) => {
 }));
 
 module.exports = router;
+
+// ====================== Etudiants (consultation + archivage) ======================
+router.get('/etudiants', wrap((_req, res) => {
+  res.json(db.prepare(`SELECT matricule, nom, prenom, email, filiere, niveau, actif, archive, date_archivage, date_inscription FROM etudiant ORDER BY matricule DESC`).all().map((e) => ({
+    matricule: e.matricule, nom: `${e.prenom} ${e.nom}`.trim(), email: e.email, filiere: e.filiere, niveau: e.niveau,
+    actif: !!e.actif, archive: !!e.archive, dateArchivage: e.date_archivage, dateInscription: e.date_inscription,
+  })));
+}));
+
+router.patch('/etudiants/:matricule/archive', validate(z.object({ archive: z.boolean() })), wrap((req, res) => {
+  const e = db.prepare(`SELECT * FROM etudiant WHERE matricule=?`).get(req.params.matricule);
+  if (!e) throw notFound('Étudiant introuvable.');
+  const now = req.body.archive ? new Date().toISOString() : null;
+  db.prepare('UPDATE etudiant SET archive=?, date_archivage=? WHERE matricule=?').run(req.body.archive ? 1 : 0, now, e.matricule);
+  audit(req.user, req.body.archive ? 'Compte étudiant archivé' : 'Compte étudiant désarchivé', null, e.email);
+  res.json({ matricule: e.matricule, archive: req.body.archive, dateArchivage: now });
+}));

@@ -21,6 +21,7 @@ import Profil from './pages/etudiant/Profil';
 
 import DirDashboard from './pages/direction/Dashboard';
 import FileDossiers from './pages/direction/FileDossiers';
+import Etudiants from './pages/direction/Etudiants';
 import Instruction from './pages/direction/Instruction';
 import LettresAPublier from './pages/direction/LettresAPublier';
 import VerificationPublication from './pages/direction/VerificationPublication';
@@ -68,6 +69,7 @@ export default function App() {
       <Route path="/direction" element={<RequireRole role="direction"><AppLayout role="direction" /></RequireRole>}>
         <Route index element={<DirDashboard />} />
         <Route path="dossiers" element={<FileDossiers />} />
+        <Route path="etudiants" element={<Etudiants />} />
         <Route path="dossiers/:id" element={<Instruction />} />
         <Route path="lettres" element={<LettresAPublier />} />
         <Route path="lettres/:id" element={<VerificationPublication />} />
