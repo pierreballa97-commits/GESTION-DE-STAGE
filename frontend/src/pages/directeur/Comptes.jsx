@@ -7,7 +7,7 @@ import { fmtDateTime } from '../../utils';
 const LIB = { actif: ['Actif', 'ok'], invite: ['Invitation envoyée', 'info'], desactive: ['Désactivé', 'neutral'] };
 
 export default function Comptes() {
-  const { comptes, createCompte, setCompteStatut } = useStage();
+  const { comptes, createCompte, setCompteStatut, setCompteArchive } = useStage();
   const toast = useToast();
   const [modal, setModal] = useState(false);
   const [f, setF] = useState({ nom: '', email: '', service: 'Service des stages' });
@@ -26,6 +26,7 @@ export default function Comptes() {
   };
   const fermer = () => { setModal(false); setLien(null); setCree(false); setErreur(''); setF({ nom: '', email: '', service: 'Service des stages' }); };
   const statut = (c, s) => setCompteStatut(c.id, s).catch((e) => toast(e.message));
+  const archiver = (c) => setCompteArchive(c.id, !c.archive).catch((e) => toast(e.message));
 
   return (
     <>
@@ -37,15 +38,17 @@ export default function Comptes() {
         <p className="sub">{comptes.length} compte(s) · {comptes.filter((c) => c.statut === 'actif').length} actif(s)</p>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Nom complet</th><th>E-mail institutionnel</th><th>Service</th><th>Dernière connexion</th><th>Statut</th><th /></tr></thead>
+            <thead><tr><th>Nom complet</th><th>E-mail institutionnel</th><th>Service</th><th>Dernière connexion</th><th>Statut</th><th>Archive</th><th /></tr></thead>
             <tbody>
               {comptes.map((c) => (
                 <tr key={c.id}><td><b>{c.nom}</b></td><td>{c.email}</td><td>{c.service}</td><td>{c.derniere ? fmtDateTime(c.derniere) : '—'}</td>
                   <td><span className={`badge tone-${LIB[c.statut][1]}`}>{LIB[c.statut][0]}</span></td>
+                  <td>{c.archive ? 'Archivé' : '—'}</td>
                   <td className="right">
                     {c.statut === 'desactive'
                       ? <button className="link-btn small" onClick={() => statut(c, 'actif')}>Réactiver</button>
                       : <button className="link-btn small txt-err" onClick={() => statut(c, 'desactive')}>Désactiver</button>}
+                    <button className="link-btn small" onClick={() => archiver(c)}>{c.archive ? 'Désarchiver' : 'Archiver'}</button>
                   </td></tr>
               ))}
             </tbody>

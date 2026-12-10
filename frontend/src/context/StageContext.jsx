@@ -108,6 +108,11 @@ export function StageProvider({ children }) {
         await refresh();
         return r;
       },
+      async setCompteArchive(id, archive) {
+        const r = await api(`/directeur/comptes/${id}/archive`, { method: 'PATCH', body: { archive } });
+        await refresh();
+        return r;
+      },
       // --- Notifications
       async markAllRead() { await api('/notifications/lues', { method: 'POST' }); await refresh(); },
       pieceUrl: (id, idPiece) => `/demandes/${numId(id)}/pieces/${idPiece}`,
