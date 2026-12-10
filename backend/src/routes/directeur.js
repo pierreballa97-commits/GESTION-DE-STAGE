@@ -245,7 +245,7 @@ router.post('/demandes/:id/renvoyer', validate(z.object({ motif: z.string().trim
 }));
 
 // ====================== Comptes Direction (regles 2 et 3) ======================
-const compteApi = (p) => ({ id: p.id_personnel, nom: `${p.prenom} ${p.nom}`.trim(), email: p.email, service: p.service || 'Service des stages', statut: p.statut, creeLe: p.date_creation, derniere: p.derniere_connexion, derniereConnexion: p.derniere_connexion });
+const compteApi = (p) => ({ id: p.id_personnel, nom: `${p.prenom} ${p.nom}`.trim(), email: p.email, service: p.service || 'Service des stages', statut: p.statut, archive: !!p.archive, dateArchivage: p.date_archivage, creeLe: p.date_creation, derniere: p.derniere_connexion, derniereConnexion: p.derniere_connexion });
 
 async function invite(p) {
   const token = randomToken();
@@ -290,6 +290,24 @@ router.patch('/comptes/:id/statut', validate(z.object({ statut: z.enum(['actif',
   db.prepare('UPDATE personnel SET statut=? WHERE id_personnel=?').run(statut, p.id_personnel);
   audit(req.user, statut === 'desactive' ? 'Compte Direction désactivé' : 'Compte Direction réactivé', null, p.email);
   res.json(compteApi(db.prepare('SELECT * FROM personnel WHERE id_personnel=?').get(p.id_personnel)));
+}));
+
+router.patch('/comptes/:id/archive', validate(z.object({ archive: z.boolean() })), wrap((req, res) => {
+  const p = db.prepare(`SELECT * FROM personnel WHERE id_personnel=? AND fonction='Direction'`).get(Number(req.params.id));
+  if (!p) throw notFound('Compte introuvable.');
+  const now = req.body.archive ? new Date().toISOString() : null;
+  db.prepare('UPDATE personnel SET archive=?, date_archivage=? WHERE id_personnel=?').run(req.body.archive ? 1 : 0, now, p.id_personnel);
+  audit(req.user, req.body.archive ? 'Compte Direction archivé' : 'Compte Direction désarchivé', null, p.email);
+  res.json(compteApi(db.prepare('SELECT * FROM personnel WHERE id_personnel=?').get(p.id_personnel)));
+}));
+
+router.patch('/etudiants/:matricule/archive', validate(z.object({ archive: z.boolean() })), wrap((req, res) => {
+  const e = db.prepare(`SELECT * FROM etudiant WHERE matricule=?`).get(req.params.matricule);
+  if (!e) throw notFound('Étudiant introuvable.');
+  const now = req.body.archive ? new Date().toISOString() : null;
+  db.prepare('UPDATE etudiant SET archive=?, date_archivage=? WHERE matricule=?').run(req.body.archive ? 1 : 0, now, e.matricule);
+  audit(req.user, req.body.archive ? 'Compte étudiant archivé' : 'Compte étudiant désarchivé', null, e.email);
+  res.json({ matricule: e.matricule, archive: req.body.archive, dateArchivage: now });
 }));
 
 module.exports = router;

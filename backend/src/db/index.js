@@ -55,8 +55,8 @@ function wrapNodeSqlite(raw) {
  * sans perdre les donnees d'une base existante.
  */
 const COLONNES = {
-  etudiant: { consentement_le: 'TEXT', sexe: 'TEXT', regime: 'TEXT' },
-  personnel: { doit_changer_mdp: 'INTEGER NOT NULL DEFAULT 0', signature_image: 'TEXT' },
+  etudiant: { consentement_le: 'TEXT', sexe: 'TEXT', regime: 'TEXT', archive: 'INTEGER NOT NULL DEFAULT 0', date_archivage: 'TEXT' },
+  personnel: { doit_changer_mdp: 'INTEGER NOT NULL DEFAULT 0', signature_image: 'TEXT', archive: 'INTEGER NOT NULL DEFAULT 0', date_archivage: 'TEXT' },
   entreprise: { service: 'TEXT' },
   lettre_signee: { prepare_le: 'TEXT', date_document: 'TEXT' },
   demande: { motif_directeur: 'TEXT', dest_civilite: 'TEXT', dest_titre: 'TEXT' },
